@@ -1,0 +1,7 @@
+Maize
+Pepper
+Potato
+Soybean
+Squash
+Strawberry
+Tomato

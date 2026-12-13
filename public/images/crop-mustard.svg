@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <radialGradient id="mustardGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#facc15" stop-opacity="0.30"/>
+      <stop offset="50%" stop-color="#16a34a" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="160" height="160" rx="36" fill="#0f172a"/>
+  <circle cx="80" cy="80" r="64" fill="url(#mustardGlow)"/>
+  
+  <g transform="translate(80, 78)">
+    <!-- Central Brassica stem -->
+    <path d="M 0 38 Q -2 10 -4 -30" stroke="#15803d" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    
+    <!-- Lyrate-pinnate lower foliage (Mustard broad leaf with lobed margins) -->
+    <g transform="translate(-14, 16) rotate(-25)">
+      <!-- Main lobe -->
+      <path d="M 0 0 C -12 -5 -22 8 -18 20 C -15 28 -2 30 0 0 Z" fill="#22c55e" stroke="#166534" stroke-width="1.2"/>
+      <!-- Side lobes -->
+      <path d="M -4 10 C -10 12 -12 18 -6 20 Z" fill="#16a34a"/>
+      <!-- Midrib vein -->
+      <path d="M 0 0 Q -8 15 -14 24" stroke="#86efac" stroke-width="0.8" fill="none"/>
+    </g>
+
+    <g transform="translate(12, 22) rotate(30)">
+      <!-- Right leaf lobe -->
+      <path d="M 0 0 C 12 -4 20 8 16 18 C 13 26 2 28 0 0 Z" fill="#22c55e" stroke="#166534" stroke-width="1.2"/>
+      <path d="M 0 0 Q 7 13 12 22" stroke="#86efac" stroke-width="0.8" fill="none"/>
+    </g>
+
+    <!-- Slender Silique Pods (Mustard seed pods) -->
+    <!-- Pod 1 left -->
+    <g transform="translate(-6, 2) rotate(-35)">
+      <path d="M 0 0 Q -15 -10 -22 -18" stroke="#65a30d" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <!-- Beak -->
+      <path d="M -22 -18 L -26 -22" stroke="#84cc16" stroke-width="1.2"/>
+    </g>
+    <!-- Pod 2 right -->
+    <g transform="translate(4, -8) rotate(40)">
+      <path d="M 0 0 Q 14 -12 20 -20" stroke="#65a30d" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <!-- Beak -->
+      <path d="M 20 -20 L 24 -24" stroke="#84cc16" stroke-width="1.2"/>
+    </g>
+
+    <!-- Cruciferous 4-Petal Golden-Yellow Mustard Inflorescence Blossom -->
+    <!-- Flower 1 (Apex terminal) -->
+    <g transform="translate(-4, -32)">
+      <!-- 4 cruciform petals -->
+      <circle cx="0" cy="-6" r="3.8" fill="#facc15" stroke="#eab308" stroke-width="0.8"/>
+      <circle cx="0" cy="6" r="3.8" fill="#facc15" stroke="#eab308" stroke-width="0.8"/>
+      <circle cx="-6" cy="0" r="3.8" fill="#facc15" stroke="#eab308" stroke-width="0.8"/>
+      <circle cx="6" cy="0" r="3.8" fill="#facc15" stroke="#eab308" stroke-width="0.8"/>
+      <!-- Flower core / stamen center -->
+      <circle cx="0" cy="0" r="2.2" fill="#ca8a04"/>
+    </g>
+
+    <!-- Flower 2 (Upper left cluster) -->
+    <g transform="translate(-16, -20) scale(0.8)">
+      <circle cx="0" cy="-5" r="3.5" fill="#facc15"/>
+      <circle cx="0" cy="5" r="3.5" fill="#facc15"/>
+      <circle cx="-5" cy="0" r="3.5" fill="#facc15"/>
+      <circle cx="5" cy="0" r="3.5" fill="#facc15"/>
+      <circle cx="0" cy="0" r="2" fill="#ca8a04"/>
+    </g>
+
+    <!-- Flower 3 (Upper right cluster) -->
+    <g transform="translate(14, -24) scale(0.75)">
+      <circle cx="0" cy="-5" r="3.5" fill="#fde047"/>
+      <circle cx="0" cy="5" r="3.5" fill="#fde047"/>
+      <circle cx="-5" cy="0" r="3.5" fill="#fde047"/>
+      <circle cx="5" cy="0" r="3.5" fill="#fde047"/>
+      <circle cx="0" cy="0" r="2" fill="#ca8a04"/>
+    </g>
+
+    <!-- Flower bud -->
+    <circle cx="-2" cy="-42" r="2.2" fill="#84cc16"/>
+  </g>
+  <text x="80" y="148" font-family="sans-serif" font-size="11" font-weight="700" fill="#facc15" text-anchor="middle" letter-spacing="1">MUSTARD / सरसों / मोहरी</text>
+</svg>

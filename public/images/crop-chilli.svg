@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <radialGradient id="chilliGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="chilliRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+  </defs>
+  <rect width="160" height="160" rx="36" fill="#0f172a"/>
+  <circle cx="80" cy="80" r="64" fill="url(#chilliGlow)"/>
+  <g transform="translate(80, 75)">
+    <!-- Green stem & calyx -->
+    <path d="M 0 -35 Q 8 -48 18 -45" stroke="#16a34a" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M -12 -30 C -8 -34 8 -34 12 -30 C 8 -24 -8 -24 -12 -30 Z" fill="#22c55e"/>
+    <!-- Chilli body -->
+    <path d="M -10 -28 C -14 0 -12 25 15 42 C 5 28 -2 5 8 -28 Z" fill="url(#chilliRed)"/>
+    <!-- Highlight shine -->
+    <path d="M -6 -20 C -9 0 -8 18 5 28 C -2 15 -3 0 -2 -20 Z" fill="#f87171" opacity="0.6"/>
+  </g>
+  <text x="80" y="148" font-family="sans-serif" font-size="11" font-weight="700" fill="#f87171" text-anchor="middle" letter-spacing="1">CHILLI / मिर्च</text>
+</svg>
