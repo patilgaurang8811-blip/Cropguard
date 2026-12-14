@@ -4636,6 +4636,45 @@ def _send_web_push(push_subscription, payload_dict):
         return False
 
 
+def _send_whatsapp_callmebot(phone_raw, eval_result, apikey=None):
+    """
+    Sends a free automatic WhatsApp message via CallMeBot API when a 10-digit
+    phone number and CallMeBot API key are provided.
+    """
+    digits = re.sub(r"\D", "", str(phone_raw or ""))
+    if len(digits) == 10:
+        intl_phone = f"91{digits}"
+    elif len(digits) >= 11:
+        intl_phone = digits
+    else:
+        return False, "No 10-digit phone number registered."
+
+    key = (apikey or os.environ.get("CALLMEBOT_API_KEY") or "").strip()
+    if not key:
+        return False, "Add CallMeBot API Key in Alert Center (or CALLMEBOT_API_KEY on Railway)."
+
+    try:
+        actions = eval_result.get("protective_actions", [])[:3]
+        actions_txt = "\n".join(f"- {a}" for a in actions)
+        msg = (
+            f"{eval_result['notification']['title']}\n"
+            f"{eval_result['notification']['body']}\n\n"
+            f"Best Spray Window: {eval_result.get('optimal_spray_window')}\n"
+            f"Actions:\n{actions_txt}"
+        )
+        encoded = urllib.parse.quote(msg)
+        url = f"https://api.callmebot.com/whatsapp.php?phone={intl_phone}&text={encoded}&apikey={urllib.parse.quote(key)}"
+        req = urllib.request.Request(url, headers={"User-Agent": "CropGuardApp/1.0"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            body = resp.read().decode("utf-8", errors="ignore")
+            if resp.status == 200 and "error" not in body.lower():
+                return True, f"WhatsApp sent to +{intl_phone}"
+            return False, f"CallMeBot response: {body[:120]}"
+    except Exception as wa_err:
+        print(f"WhatsApp CallMeBot send warning: {wa_err}")
+        return False, f"WhatsApp error: {wa_err}"
+
+
 def _send_email_alert(target_email, eval_result):
     """Sends a formatted climate alert email via Gmail SMTP when configured."""
     if not target_email:
@@ -4729,6 +4768,11 @@ def _record_and_maybe_push(sub_doc, eval_result, force_notify=False):
         # Optional SMTP Email dispatch when SMTP_USER and SMTP_PASSWORD env vars are set
         target_email = sub_doc.get("user_email") if sub_doc else None
         _send_email_alert(target_email, eval_result)
+
+        # Free Automatic WhatsApp dispatch via CallMeBot when phone + apikey are set
+        target_phone = sub_doc.get("user_phone") if sub_doc else None
+        wa_key = sub_doc.get("callmebot_apikey") if sub_doc else None
+        _send_whatsapp_callmebot(target_phone, eval_result, apikey=wa_key)
 
     return should_notify
 
@@ -4845,6 +4889,7 @@ def subscribe_climate_alerts():
         location = (data.get("location") or "").strip()
         user_email = (data.get("user_email") or "").strip().lower() or None
         user_phone = re.sub(r"\D", "", str(data.get("user_phone") or "")) or None
+        callmebot_apikey = (data.get("callmebot_apikey") or "").strip() or None
         push_subscription = data.get("push_subscription")
         subscription_id = (data.get("subscription_id") or "").strip() or str(uuid.uuid4())
 
@@ -4858,6 +4903,7 @@ def subscribe_climate_alerts():
             "subscription_id": subscription_id,
             "user_email": user_email,
             "user_phone": user_phone,
+            "callmebot_apikey": callmebot_apikey,
             "location": location or f"{lat:.2f}°, {lon:.2f}°",
             "lat": lat,
             "lon": lon,
@@ -5004,6 +5050,8 @@ def test_climate_alert():
         location = (data.get("location") or "Your Farm Location").strip()
         push_subscription = data.get("push_subscription")
         user_email = (data.get("user_email") or "").strip().lower() or None
+        user_phone = re.sub(r"\D", "", str(data.get("user_phone") or "")) or None
+        callmebot_apikey = (data.get("callmebot_apikey") or "").strip() or None
 
         if subscription_id:
             try:
@@ -5013,6 +5061,8 @@ def test_climate_alert():
                     crop = sub_doc.get("crop") or crop
                     location = sub_doc.get("location") or location
                     user_email = user_email or sub_doc.get("user_email")
+                    user_phone = user_phone or sub_doc.get("user_phone")
+                    callmebot_apikey = callmebot_apikey or sub_doc.get("callmebot_apikey")
             except Exception:
                 pass
 
@@ -5059,12 +5109,15 @@ def test_climate_alert():
             )
 
         email_sent, email_note = _send_email_alert(user_email, sample_alert)
+        wa_sent, wa_note = _send_whatsapp_callmebot(user_phone, sample_alert, apikey=callmebot_apikey)
 
         return jsonify({
             "success": True,
             "push_sent": push_sent,
             "email_sent": email_sent,
             "email_note": email_note,
+            "whatsapp_sent": wa_sent,
+            "whatsapp_note": wa_note,
             "assessment": sample_alert
         })
     except Exception as e:

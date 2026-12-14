@@ -689,7 +689,7 @@ useEffect(() => {
     }
   }, [alertConfig, cropType, fetchAlertHistory, liveLocationData, location, triggerBrowserNotification, weatherData]);
 
-  async function enableLiveClimateAlerts(selectedCropName) {
+  async function enableLiveClimateAlerts(selectedCropName, customWaKey = null) {
     setAlertLoading(true);
     setAlertError("");
     try {
@@ -740,6 +740,8 @@ useEffect(() => {
         // ignore
       }
 
+      const waKeyToUse = customWaKey !== null ? customWaKey : (alertConfig?.callmebotApikey || "");
+
       const res = await fetch(`${API_BASE_URL}/api/climate-alerts/subscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -747,6 +749,7 @@ useEffect(() => {
           subscription_id: alertConfig.subscriptionId || undefined,
           user_email: userEmail,
           user_phone: userPhone,
+          callmebot_apikey: waKeyToUse || undefined,
           location: locName,
           lat: coords.lat,
           lon: coords.lon,
@@ -758,12 +761,14 @@ useEffect(() => {
       if (!data.success) throw new Error(data.message || "Could not enable climate alerts.");
 
       const nextConfig = {
+        ...alertConfig,
         alertsEnabled: true,
         subscriptionId: data.subscription_id,
         crop: selectedCropName,
         location: locName,
         lat: coords.lat,
-        lon: coords.lon
+        lon: coords.lon,
+        callmebotApikey: waKeyToUse
       };
       setAlertConfig(nextConfig);
       localStorage.setItem("cropguard_alert_config", JSON.stringify(nextConfig));
@@ -804,7 +809,7 @@ useEffect(() => {
     }
   }
 
-  async function triggerTestClimateAlert(selectedCropName) {
+  async function triggerTestClimateAlert(selectedCropName, customWaKey = null) {
     setAlertLoading(true);
     setAlertError("");
     try {
@@ -813,18 +818,26 @@ useEffect(() => {
       }
       const locName = liveLocationData?.place_name || weatherData?.place_name || alertConfig.location || location;
       let userEmail = null;
+      let userPhone = null;
       try {
         const storedUser = localStorage.getItem("cropguardUser");
-        if (storedUser) userEmail = JSON.parse(storedUser)?.email || null;
+        if (storedUser) {
+          const parsedUser = JSON.parse(storedUser);
+          userEmail = parsedUser?.email || null;
+          userPhone = parsedUser?.phone || null;
+        }
       } catch {
         // ignore
       }
+      const waKeyToUse = customWaKey !== null ? customWaKey : (alertConfig?.callmebotApikey || "");
       const res = await fetch(`${API_BASE_URL}/api/climate-alerts/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           subscription_id: alertConfig.subscriptionId || undefined,
           user_email: userEmail,
+          user_phone: userPhone,
+          callmebot_apikey: waKeyToUse || undefined,
           crop: selectedCropName,
           location: locName
         })
@@ -835,6 +848,8 @@ useEffect(() => {
         setAlertDeliveryStatus({
           emailSent: data.email_sent,
           emailNote: data.email_note,
+          whatsappSent: data.whatsapp_sent,
+          whatsappNote: data.whatsapp_note,
           pushSent: data.push_sent
         });
         setUnreadAlerts((n) => n + 1);

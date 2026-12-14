@@ -37,6 +37,7 @@ export default function ClimateAlertCenter({
   lang = "en"
 }) {
   const [selectedCrop, setSelectedCrop] = useState(alertConfig?.crop || "Tomato");
+  const [waApiKey, setWaApiKey] = useState(alertConfig?.callmebotApikey || "");
 
   if (!isOpen) return null;
 
@@ -146,12 +147,29 @@ export default function ClimateAlertCenter({
               </div>
             </div>
 
+            <div className="climate-wa-setup-row">
+              <div className="climate-field">
+                <label htmlFor="wa-apikey-input">Free WhatsApp Auto-Message Key (CallMeBot)</label>
+                <input
+                  id="wa-apikey-input"
+                  type="text"
+                  className="climate-wa-input"
+                  placeholder="Optional: Paste CallMeBot API key (e.g. 1234567)"
+                  value={waApiKey}
+                  onChange={(e) => setWaApiKey(e.target.value)}
+                />
+                <span className="climate-wa-hint">
+                  To get your free key in 10 sec: send <code>I allow callmebot to send me messages</code> to <strong>+34 644 71 81 99</strong> on WhatsApp.
+                </span>
+              </div>
+            </div>
+
             <div className="climate-action-bar">
               {!isEnabled ? (
                 <button
                   type="button"
                   className="btn-enable-alerts"
-                  onClick={() => onEnableAlerts(selectedCrop)}
+                  onClick={() => onEnableAlerts(selectedCrop, waApiKey)}
                   disabled={loading}
                 >
                   {loading ? "⏳ Activating..." : "🔔 Enable Automatic Live Alerts"}
@@ -161,7 +179,7 @@ export default function ClimateAlertCenter({
                   <button
                     type="button"
                     className="btn-alerts-active"
-                    onClick={() => onEnableAlerts(selectedCrop)}
+                    onClick={() => onEnableAlerts(selectedCrop, waApiKey)}
                     disabled={loading}
                   >
                     ✅ Auto-Alerts Active (Update / Check Now)
@@ -191,7 +209,7 @@ export default function ClimateAlertCenter({
               <button
                 type="button"
                 className="btn-test-alert"
-                onClick={() => onTestAlert(selectedCrop)}
+                onClick={() => onTestAlert(selectedCrop, waApiKey)}
                 disabled={loading}
                 title="Preview an urgent climate-shift notification immediately"
               >
@@ -210,6 +228,7 @@ export default function ClimateAlertCenter({
             <div className="climate-contact-strip" role="status">
               <span>📡 Alert Dispatch:</span>
               <strong>Browser/Mobile Push: {deliveryStatus.pushSent || Notification?.permission === "granted" ? "Active ✅" : "In-App Only"}</strong>
+              <strong>WhatsApp: {deliveryStatus.whatsappSent ? "Sent ✅" : deliveryStatus.whatsappNote}</strong>
               <strong>Email: {deliveryStatus.emailSent ? "Sent ✅" : deliveryStatus.emailNote}</strong>
             </div>
           )}
