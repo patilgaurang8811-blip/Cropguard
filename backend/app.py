@@ -14,6 +14,9 @@ import urllib.parse
 import threading
 import time
 import uuid
+import re
+import smtplib
+from email.message import EmailMessage
 import scipy.ndimage as ndi
 from xai_engine import generate_gradcam_analysis
 from severity_engine import generate_severity_assessment
@@ -2086,16 +2089,29 @@ def test():
 @app.route("/register", methods=["POST"])
 def register():
 
-    data = request.json
+    data = request.json or {}
 
-    name = data.get("name")
-    email = data.get("email")
-    password = data.get("password")
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    phone = re.sub(r"\D", "", str(data.get("phone") or ""))
+    password = data.get("password") or ""
 
-    if not name or not email or not password:
+    if not name or not email or not phone or not password:
         return jsonify({
             "success": False,
-            "message": "Please fill in all fields."
+            "message": "Please fill in all fields (name, email, 10-digit phone, password)."
+        }), 400
+
+    if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$", email):
+        return jsonify({
+            "success": False,
+            "message": "Please enter a valid email address."
+        }), 400
+
+    if not re.match(r"^\d{10}$", phone):
+        return jsonify({
+            "success": False,
+            "message": "Please enter a valid 10-digit phone number."
         }), 400
 
     existing_user = users_collection.find_one({
@@ -2111,6 +2127,7 @@ def register():
     users_collection.insert_one({
         "name": name,
         "email": email,
+        "phone": phone,
         "password": password,
         "created_at": datetime.utcnow()
     })
@@ -2128,10 +2145,10 @@ def register():
 @app.route("/login", methods=["POST"])
 def login():
 
-    data = request.json
+    data = request.json or {}
 
-    email = data.get("email")
-    password = data.get("password")
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
 
     if not email or not password:
         return jsonify({
@@ -2149,7 +2166,8 @@ def login():
         return jsonify({
             "success": True,
             "message": "Login successful!",
-            "name": user["name"]
+            "name": user["name"],
+            "phone": user.get("phone", "")
         })
 
     return jsonify({
@@ -4640,6 +4658,7 @@ def _record_and_maybe_push(sub_doc, eval_result, force_notify=False):
         alert_record = {
             "subscription_id": sub_doc.get("subscription_id") if sub_doc else None,
             "user_email": sub_doc.get("user_email") if sub_doc else None,
+            "user_phone": sub_doc.get("user_phone") if sub_doc else None,
             "location": eval_result.get("location"),
             "crop": eval_result.get("crop"),
             "urgency": urgency,
@@ -4674,6 +4693,29 @@ def _record_and_maybe_push(sub_doc, eval_result, force_notify=False):
                 }
             )
 
+        # Optional SMTP Email dispatch when SMTP_USER and SMTP_PASSWORD env vars are set
+        target_email = sub_doc.get("user_email") if sub_doc else None
+        smtp_user = os.environ.get("SMTP_USER")
+        smtp_pass = os.environ.get("SMTP_PASSWORD")
+        if target_email and smtp_user and smtp_pass:
+            try:
+                msg = EmailMessage()
+                msg["Subject"] = eval_result["notification"]["title"]
+                msg["From"] = smtp_user
+                msg["To"] = target_email
+                actions_str = "\n".join(f"- {a}" for a in eval_result.get("protective_actions", []))
+                msg.set_content(
+                    f"{eval_result['notification']['body']}\n\n"
+                    f"Best Spray Window: {eval_result.get('optimal_spray_window')}\n\n"
+                    f"Protective Actions:\n{actions_str}\n\n"
+                    f"- CropGuard AI Early Warning System"
+                )
+                with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
+                    server.login(smtp_user, smtp_pass)
+                    server.send_message(msg)
+            except Exception as mail_err:
+                print(f"Email alert send warning: {mail_err}")
+
     return should_notify
 
 
@@ -4694,7 +4736,8 @@ def subscribe_climate_alerts():
         lon = data.get("lon")
         crop = (data.get("crop") or "Tomato").strip()
         location = (data.get("location") or "").strip()
-        user_email = (data.get("user_email") or "").strip() or None
+        user_email = (data.get("user_email") or "").strip().lower() or None
+        user_phone = re.sub(r"\D", "", str(data.get("user_phone") or "")) or None
         push_subscription = data.get("push_subscription")
         subscription_id = (data.get("subscription_id") or "").strip() or str(uuid.uuid4())
 
@@ -4707,6 +4750,7 @@ def subscribe_climate_alerts():
         sub_doc = {
             "subscription_id": subscription_id,
             "user_email": user_email,
+            "user_phone": user_phone,
             "location": location or f"{lat:.2f}°, {lon:.2f}°",
             "lat": lat,
             "lon": lon,

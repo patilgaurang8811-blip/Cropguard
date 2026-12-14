@@ -727,9 +727,14 @@ useEffect(() => {
       const coords = liveLocationData?.coords || weatherData?.coords || { lat: alertConfig.lat || 19.076, lon: alertConfig.lon || 72.8777 };
       const locName = liveLocationData?.place_name || weatherData?.place_name || alertConfig.location || location;
       let userEmail = null;
+      let userPhone = null;
       try {
         const storedUser = localStorage.getItem("cropguardUser");
-        if (storedUser) userEmail = JSON.parse(storedUser)?.email || null;
+        if (storedUser) {
+          const parsedUser = JSON.parse(storedUser);
+          userEmail = parsedUser?.email || null;
+          userPhone = parsedUser?.phone || null;
+        }
       } catch {
         // ignore
       }
@@ -740,6 +745,7 @@ useEffect(() => {
         body: JSON.stringify({
           subscription_id: alertConfig.subscriptionId || undefined,
           user_email: userEmail,
+          user_phone: userPhone,
           location: locName,
           lat: coords.lat,
           lon: coords.lon,

@@ -42,6 +42,14 @@ export default function ClimateAlertCenter({
   const isEnabled = Boolean(alertConfig?.alertsEnabled);
   const urgency = assessment?.urgency || "NORMAL";
 
+  let registeredUser = null;
+  try {
+    const rawUser = localStorage.getItem("cropguardUser");
+    if (rawUser) registeredUser = JSON.parse(rawUser);
+  } catch {
+    registeredUser = null;
+  }
+
   const speakAlert = () => {
     if (!assessment || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
@@ -65,7 +73,8 @@ export default function ClimateAlertCenter({
       `*Details:* ${assessment.notification?.body}\n\n` +
       `🛡️ *Protective Actions:*\n${actionsStr}\n\n` +
       `🕒 *Best Spray Window:* ${assessment.optimal_spray_window}`;
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, "_blank");
+    const phoneParam = registeredUser?.phone ? `phone=91${registeredUser.phone}&` : "";
+    window.open(`https://api.whatsapp.com/send?${phoneParam}text=${encodeURIComponent(msg)}`, "_blank");
   };
 
   return (
@@ -95,6 +104,13 @@ export default function ClimateAlertCenter({
         <div className="climate-modal-body">
           {/* Setup / Activation Bar */}
           <div className="climate-setup-card">
+            {registeredUser && (registeredUser.email || registeredUser.phone) && (
+              <div className="climate-contact-strip">
+                <span>📩 Linked Alert Contacts:</span>
+                {registeredUser.email && <strong>{registeredUser.email}</strong>}
+                {registeredUser.phone && <strong>📱 +91 {registeredUser.phone}</strong>}
+              </div>
+            )}
             <div className="climate-setup-row">
               <div className="climate-field">
                 <label htmlFor="alert-crop-select">Active Farm Crop</label>

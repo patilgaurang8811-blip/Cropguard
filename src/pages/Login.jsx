@@ -33,7 +33,8 @@ function Login() {
           "cropguardUser",
           JSON.stringify({
             name: data.name,
-            email: email,
+            email: email.trim().toLowerCase(),
+            phone: data.phone || ""
           })
         );
 
