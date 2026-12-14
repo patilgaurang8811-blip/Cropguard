@@ -143,6 +143,7 @@ const [alertLoading, setAlertLoading] = useState(false);
 const [alertError, setAlertError] = useState("");
 const [unreadAlerts, setUnreadAlerts] = useState(0);
 const [activeAlertToast, setActiveAlertToast] = useState(null);
+const [alertDeliveryStatus, setAlertDeliveryStatus] = useState(null);
 const [activeDossierTab, setActiveDossierTab] = useState("treatment"); // "treatment" | "symptoms" | "organic" | "weather" | "all"
 const [isAdvancedPriorsOpen, setIsAdvancedPriorsOpen] = useState(false);
 const [isSpeaking, setIsSpeaking] = useState(false);
@@ -811,11 +812,19 @@ useEffect(() => {
         await Notification.requestPermission();
       }
       const locName = liveLocationData?.place_name || weatherData?.place_name || alertConfig.location || location;
+      let userEmail = null;
+      try {
+        const storedUser = localStorage.getItem("cropguardUser");
+        if (storedUser) userEmail = JSON.parse(storedUser)?.email || null;
+      } catch {
+        // ignore
+      }
       const res = await fetch(`${API_BASE_URL}/api/climate-alerts/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           subscription_id: alertConfig.subscriptionId || undefined,
+          user_email: userEmail,
           crop: selectedCropName,
           location: locName
         })
@@ -823,6 +832,11 @@ useEffect(() => {
       const data = await res.json();
       if (data.success && data.assessment) {
         setClimateAssessment(data.assessment);
+        setAlertDeliveryStatus({
+          emailSent: data.email_sent,
+          emailNote: data.email_note,
+          pushSent: data.push_sent
+        });
         setUnreadAlerts((n) => n + 1);
         setActiveAlertToast(data.assessment);
         triggerBrowserNotification(
@@ -3098,6 +3112,7 @@ useEffect(() => {
         alertConfig={alertConfig}
         assessment={climateAssessment}
         alertHistory={alertHistory}
+        deliveryStatus={alertDeliveryStatus}
         loading={alertLoading}
         error={alertError}
         onEnableAlerts={enableLiveClimateAlerts}

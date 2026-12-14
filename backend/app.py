@@ -4636,6 +4636,35 @@ def _send_web_push(push_subscription, payload_dict):
         return False
 
 
+def _send_email_alert(target_email, eval_result):
+    """Sends a formatted climate alert email via Gmail SMTP when configured."""
+    if not target_email:
+        return False, "No email registered."
+    smtp_user = os.environ.get("SMTP_USER")
+    smtp_pass = os.environ.get("SMTP_PASSWORD")
+    if not smtp_user or not smtp_pass:
+        return False, "Email SMTP credentials not configured on server yet (SMTP_USER / SMTP_PASSWORD)."
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = eval_result["notification"]["title"]
+        msg["From"] = smtp_user
+        msg["To"] = target_email
+        actions_str = "\n".join(f"- {a}" for a in eval_result.get("protective_actions", []))
+        msg.set_content(
+            f"{eval_result['notification']['body']}\n\n"
+            f"Best Spray Window: {eval_result.get('optimal_spray_window')}\n\n"
+            f"Protective Actions:\n{actions_str}\n\n"
+            f"- CropGuard AI Early Warning System"
+        )
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+        return True, f"Email sent to {target_email}"
+    except Exception as mail_err:
+        print(f"Email alert send warning: {mail_err}")
+        return False, f"Email error: {mail_err}"
+
+
 def _record_and_maybe_push(sub_doc, eval_result, force_notify=False):
     """
     Records an alert in MongoDB and triggers Web Push if urgency is WATCH/URGENT
@@ -4699,26 +4728,7 @@ def _record_and_maybe_push(sub_doc, eval_result, force_notify=False):
 
         # Optional SMTP Email dispatch when SMTP_USER and SMTP_PASSWORD env vars are set
         target_email = sub_doc.get("user_email") if sub_doc else None
-        smtp_user = os.environ.get("SMTP_USER")
-        smtp_pass = os.environ.get("SMTP_PASSWORD")
-        if target_email and smtp_user and smtp_pass:
-            try:
-                msg = EmailMessage()
-                msg["Subject"] = eval_result["notification"]["title"]
-                msg["From"] = smtp_user
-                msg["To"] = target_email
-                actions_str = "\n".join(f"- {a}" for a in eval_result.get("protective_actions", []))
-                msg.set_content(
-                    f"{eval_result['notification']['body']}\n\n"
-                    f"Best Spray Window: {eval_result.get('optimal_spray_window')}\n\n"
-                    f"Protective Actions:\n{actions_str}\n\n"
-                    f"- CropGuard AI Early Warning System"
-                )
-                with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
-                    server.login(smtp_user, smtp_pass)
-                    server.send_message(msg)
-            except Exception as mail_err:
-                print(f"Email alert send warning: {mail_err}")
+        _send_email_alert(target_email, eval_result)
 
     return should_notify
 
@@ -4993,14 +5003,16 @@ def test_climate_alert():
         crop = (data.get("crop") or "Tomato").strip()
         location = (data.get("location") or "Your Farm Location").strip()
         push_subscription = data.get("push_subscription")
+        user_email = (data.get("user_email") or "").strip().lower() or None
 
-        if subscription_id and not push_subscription:
+        if subscription_id:
             try:
                 sub_doc = climate_subscriptions_collection.find_one({"subscription_id": subscription_id})
                 if sub_doc:
-                    push_subscription = sub_doc.get("push_subscription")
+                    push_subscription = push_subscription or sub_doc.get("push_subscription")
                     crop = sub_doc.get("crop") or crop
                     location = sub_doc.get("location") or location
+                    user_email = user_email or sub_doc.get("user_email")
             except Exception:
                 pass
 
@@ -5046,9 +5058,13 @@ def test_climate_alert():
                 }
             )
 
+        email_sent, email_note = _send_email_alert(user_email, sample_alert)
+
         return jsonify({
             "success": True,
             "push_sent": push_sent,
+            "email_sent": email_sent,
+            "email_note": email_note,
             "assessment": sample_alert
         })
     except Exception as e:

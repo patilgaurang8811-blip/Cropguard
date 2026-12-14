@@ -25,6 +25,7 @@ export default function ClimateAlertCenter({
   alertConfig,
   assessment,
   alertHistory,
+  deliveryStatus,
   loading,
   error,
   onEnableAlerts,
@@ -202,6 +203,14 @@ export default function ClimateAlertCenter({
           {error && (
             <div className="climate-error-banner" role="alert">
               ⚠️ {error}
+            </div>
+          )}
+
+          {deliveryStatus && (
+            <div className="climate-contact-strip" role="status">
+              <span>📡 Alert Dispatch:</span>
+              <strong>Browser/Mobile Push: {deliveryStatus.pushSent || Notification?.permission === "granted" ? "Active ✅" : "In-App Only"}</strong>
+              <strong>Email: {deliveryStatus.emailSent ? "Sent ✅" : deliveryStatus.emailNote}</strong>
             </div>
           )}
 
