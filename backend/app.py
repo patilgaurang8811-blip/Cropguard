@@ -4676,31 +4676,86 @@ def _send_whatsapp_callmebot(phone_raw, eval_result, apikey=None):
 
 
 def _send_email_alert(target_email, eval_result):
-    """Sends a formatted climate alert email via Gmail SMTP when configured."""
+    """
+    Sends a formatted climate alert email.
+    Supports Brevo HTTPS API (recommended on Railway free trial where SMTP ports 465/587 are blocked)
+    with fallback to Gmail SMTP (IPv4 port 587 STARTTLS / 465 SSL).
+    """
     if not target_email:
         return False, "No email registered."
+
+    actions_str = "\n".join(f"- {a}" for a in eval_result.get("protective_actions", []))
+    subject = eval_result["notification"]["title"]
+    body_text = (
+        f"{eval_result['notification']['body']}\n\n"
+        f"Best Spray Window: {eval_result.get('optimal_spray_window')}\n\n"
+        f"Protective Actions:\n{actions_str}\n\n"
+        f"- CropGuard AI Early Warning System"
+    )
+
+    # 1. Brevo HTTPS Email API (works on port 443, never blocked by Railway)
+    brevo_key = (os.environ.get("BREVO_API_KEY") or "").strip()
+    sender_email = (os.environ.get("SMTP_USER") or os.environ.get("BREVO_SENDER_EMAIL") or "").strip()
+    if brevo_key and sender_email:
+        try:
+            payload = json.dumps({
+                "sender": {"name": "CropGuard AI Alerts", "email": sender_email},
+                "to": [{"email": target_email}],
+                "subject": subject,
+                "textContent": body_text
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.brevo.com/v3/smtp/email",
+                data=payload,
+                headers={
+                    "accept": "application/json",
+                    "api-key": brevo_key,
+                    "content-type": "application/json",
+                    "User-Agent": "CropGuardApp/1.0"
+                },
+                method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                if 200 <= resp.status < 300:
+                    return True, f"Email sent to {target_email}"
+        except Exception as brevo_err:
+            print(f"Brevo HTTPS email warning: {brevo_err}")
+            return False, f"Brevo email error: {brevo_err}"
+
+    # 2. Gmail SMTP Fallback (IPv4 port 587 STARTTLS -> port 465 SSL)
     smtp_user = os.environ.get("SMTP_USER")
     smtp_pass = os.environ.get("SMTP_PASSWORD")
     if not smtp_user or not smtp_pass:
-        return False, "Email SMTP credentials not configured on server yet (SMTP_USER / SMTP_PASSWORD)."
+        return False, "Configure BREVO_API_KEY (HTTPS) or SMTP_USER/SMTP_PASSWORD on Railway."
+
     try:
+        import socket
         msg = EmailMessage()
-        msg["Subject"] = eval_result["notification"]["title"]
+        msg["Subject"] = subject
         msg["From"] = smtp_user
         msg["To"] = target_email
-        actions_str = "\n".join(f"- {a}" for a in eval_result.get("protective_actions", []))
-        msg.set_content(
-            f"{eval_result['notification']['body']}\n\n"
-            f"Best Spray Window: {eval_result.get('optimal_spray_window')}\n\n"
-            f"Protective Actions:\n{actions_str}\n\n"
-            f"- CropGuard AI Early Warning System"
-        )
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
-            server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
-        return True, f"Email sent to {target_email}"
+        msg.set_content(body_text)
+
+        # Force IPv4 resolution to avoid Docker IPv6 [Errno 101] Network is unreachable
+        ipv4_host = socket.gethostbyname("smtp.gmail.com")
+        try:
+            with smtplib.SMTP(ipv4_host, 587, timeout=10) as server:
+                server.ehlo("cropguard.app")
+                server.starttls()
+                server.ehlo("cropguard.app")
+                server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+            return True, f"Email sent to {target_email}"
+        except Exception:
+            with smtplib.SMTP_SSL(ipv4_host, 465, timeout=10) as server:
+                server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+            return True, f"Email sent to {target_email}"
     except Exception as mail_err:
         print(f"Email alert send warning: {mail_err}")
+        err_str = str(mail_err)
+        if "101" in err_str or "timed out" in err_str.lower():
+            return False, "Railway free trial blocks SMTP ports. Add free BREVO_API_KEY in Railway Variables to send over HTTPS."
         return False, f"Email error: {mail_err}"
 
 
