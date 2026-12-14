@@ -1617,6 +1617,8 @@ useEffect(() => {
 
       </section>
 
+      <ClimateRiskSimulator defaultCrop={cropType} />
+
 
       {/* ================= DETECTION ================= */}
 
@@ -2608,8 +2610,6 @@ useEffect(() => {
     </div>
   )}
 </div>
-
-<ClimateRiskSimulator defaultCrop={cropType} />
 
 
 {/* ================= CROP CONDITIONS ================= */}
