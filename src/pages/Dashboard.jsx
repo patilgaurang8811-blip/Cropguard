@@ -61,6 +61,8 @@ function Dashboard() {
   const [showAll, setShowAll] = useState(false);
   const [selectedRxItem, setSelectedRxItem] = useState(null);
   const [climateStatus, setClimateStatus] = useState(null);
+  const [compareIdxA, setCompareIdxA] = useState(1);
+  const [compareIdxB, setCompareIdxB] = useState(0);
 
   let savedAlertConfig = null;
   try {
@@ -337,6 +339,100 @@ function Dashboard() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* LONGITUDINAL SCAN COMPARISON (DAY 0 VS DAY 7 RECOVERY TRACKER) */}
+        {!loading && detections.length >= 2 && (() => {
+          const getPdi = (item) => {
+            if (typeof item?.pdi === "number") return item.pdi;
+            const s = (item?.severity || "").toLowerCase();
+            if (s === "healthy" || item?.is_healthy) return 0;
+            if (s.includes("mild") || s.includes("low")) return 5;
+            if (s.includes("moderate")) return 15;
+            if (s.includes("high") || s.includes("severe")) return 28;
+            return 12;
+          };
+          const getGrade = (item, pdiVal) => {
+            if (typeof item?.icar_grade === "number") return item.icar_grade;
+            if (pdiVal === 0) return 0;
+            if (pdiVal <= 5) return 1;
+            if (pdiVal <= 15) return 2;
+            if (pdiVal <= 25) return 3;
+            if (pdiVal <= 50) return 4;
+            return 5;
+          };
+
+          const scanA = detections[Math.min(compareIdxA, detections.length - 1)];
+          const scanB = detections[Math.min(compareIdxB, detections.length - 1)];
+          const pdiA = getPdi(scanA);
+          const pdiB = getPdi(scanB);
+          const gradeA = getGrade(scanA, pdiA);
+          const gradeB = getGrade(scanB, pdiB);
+          const delta = Math.round((pdiA - pdiB) * 10) / 10;
+          const isImproved = delta > 0;
+          const isWorsened = delta < 0;
+
+          return (
+            <div className="dash-compare-card">
+              <div className="dash-compare-header">
+                <div>
+                  <span className="dash-compare-badge">LONGITUDINAL RECOVERY TRACKER</span>
+                  <h3>📈 Treatment Recovery Comparison (Baseline vs. Follow-Up)</h3>
+                </div>
+                <div className={`dash-recovery-pill ${isImproved ? "improved" : isWorsened ? "worsened" : "stable"}`}>
+                  {isImproved
+                    ? `✅ Improved (-${delta}% PDI) — Treatment Effective`
+                    : isWorsened
+                    ? `⚠️ Spread (+${Math.abs(delta)}% PDI) — Switch Molecule`
+                    : "⚖️ Stable (0% PDI Change)"}
+                </div>
+              </div>
+
+              <div className="dash-compare-grid">
+                <div className="compare-slot">
+                  <label htmlFor="cmp-a">Baseline Scan (Day 0)</label>
+                  <select
+                    id="cmp-a"
+                    value={Math.min(compareIdxA, detections.length - 1)}
+                    onChange={(e) => setCompareIdxA(Number(e.target.value))}
+                  >
+                    {detections.slice(0, 20).map((d, idx) => (
+                      <option key={d.id || idx} value={idx}>
+                        {d.crop} — {d.disease} ({d.detected_at || `Scan #${idx + 1}`})
+                      </option>
+                    ))}
+                  </select>
+                  <div className="compare-slot-stats">
+                    <span>PDI: <strong>{pdiA}%</strong></span>
+                    <span>ICAR: <strong>Grade {gradeA}</strong></span>
+                    <span>Severity: <strong>{scanA.severity}</strong></span>
+                  </div>
+                </div>
+
+                <div className="compare-arrow-mid">→</div>
+
+                <div className="compare-slot">
+                  <label htmlFor="cmp-b">Follow-Up Scan (Day 7 / Latest)</label>
+                  <select
+                    id="cmp-b"
+                    value={Math.min(compareIdxB, detections.length - 1)}
+                    onChange={(e) => setCompareIdxB(Number(e.target.value))}
+                  >
+                    {detections.slice(0, 20).map((d, idx) => (
+                      <option key={d.id || idx} value={idx}>
+                        {d.crop} — {d.disease} ({d.detected_at || `Scan #${idx + 1}`})
+                      </option>
+                    ))}
+                  </select>
+                  <div className="compare-slot-stats">
+                    <span>PDI: <strong>{pdiB}%</strong></span>
+                    <span>ICAR: <strong>Grade {gradeB}</strong></span>
+                    <span>Severity: <strong>{scanB.severity}</strong></span>
+                  </div>
                 </div>
               </div>
             </div>

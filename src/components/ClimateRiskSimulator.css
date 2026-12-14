@@ -1,0 +1,156 @@
+.sim-card {
+  background: #ffffff;
+  border: 1px solid #d9ebe0;
+  border-radius: 20px;
+  padding: 22px 24px;
+  margin-top: 24px;
+  box-shadow: 0 10px 30px rgba(21, 67, 35, 0.06);
+  text-align: left;
+}
+
+.sim-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.sim-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: #15803d;
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+.sim-header h4 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #14231a;
+}
+
+.sim-header p {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.sim-crop-select {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #f8fafc;
+}
+
+.sim-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 20px;
+}
+
+@media (max-width: 780px) {
+  .sim-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sim-controls {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sim-lbl-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.sim-slider input[type="range"] {
+  width: 100%;
+  accent-color: #15803d;
+  cursor: pointer;
+}
+
+.sim-rain-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.sim-rain-btn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sim-rain-btn.active {
+  background: #15803d;
+  color: #ffffff;
+  border-color: #15803d;
+}
+
+.sim-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sim-bar-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #1e293b;
+  margin-bottom: 4px;
+}
+
+.sim-bar-track {
+  width: 100%;
+  height: 9px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.sim-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.sim-advice-box {
+  margin-top: 4px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: #14532d;
+  line-height: 1.45;
+}

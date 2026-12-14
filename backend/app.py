@@ -4191,6 +4191,9 @@ def dashboard_stats():
                 "confidence": d.get("confidence", 0),
                 "severity": severity_name,
                 "is_healthy": is_healthy,
+                "pdi": d.get("pdi"),
+                "icar_grade": d.get("icar_grade"),
+                "etl_status": d.get("etl_status"),
                 "detected_at": formatted_date,
                 "image_name": d.get("image_name", "")
             })

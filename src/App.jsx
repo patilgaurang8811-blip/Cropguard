@@ -8,6 +8,9 @@ import OcrScanner from "./components/OcrScanner";
 import ClimateAlertCenter from "./components/ClimateAlertCenter";
 import LeafCompareSlider from "./components/LeafCompareSlider";
 import SeverityGaugeAndCalculator from "./components/SeverityGaugeAndCalculator";
+import ModelValidationModal from "./components/ModelValidationModal";
+import ClimateRiskSimulator from "./components/ClimateRiskSimulator";
+import AskCropGuardBubble from "./components/AskCropGuardBubble";
 import { getPrescriptionForDisease } from "./prescriptionData";
 import { t, translateCrop, translateDisease, translateSeverity, translatePhrase } from "./translations";
 import { API_BASE_URL } from "./config";
@@ -150,6 +153,7 @@ const [alertDeliveryStatus, setAlertDeliveryStatus] = useState(null);
 // Dark Field Command Theme & Scan Pipeline Step
 const [darkMode, setDarkMode] = useState(() => localStorage.getItem("cropguard_theme") === "dark");
 const [scanStep, setScanStep] = useState(0);
+const [isModelModalOpen, setIsModelModalOpen] = useState(false);
 
 useEffect(() => {
   if (darkMode) {
@@ -1329,6 +1333,14 @@ useEffect(() => {
             <a href="#how" className="secondary-button">
               {t("heroBtnHow", lang)}
             </a>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setIsModelModalOpen(true)}
+            >
+              📊 Model Benchmarks
+            </button>
 
           </div>
 
@@ -2597,6 +2609,8 @@ useEffect(() => {
   )}
 </div>
 
+<ClimateRiskSimulator defaultCrop={cropType} />
+
 
 {/* ================= CROP CONDITIONS ================= */}
 
@@ -3221,6 +3235,19 @@ useEffect(() => {
           </div>
         </div>
       )}
+
+      {/* AI MODEL PERFORMANCE & VALIDATION MODAL */}
+      <ModelValidationModal
+        isOpen={isModelModalOpen}
+        onClose={() => setIsModelModalOpen(false)}
+      />
+
+      {/* FLOATING ASK CROPGUARD QUICK-HELPER BUBBLE */}
+      <AskCropGuardBubble
+        result={result}
+        rx={rx}
+        weatherData={weatherData}
+      />
 
     </div>
   );
