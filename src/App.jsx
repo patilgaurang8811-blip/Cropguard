@@ -847,6 +847,52 @@ useEffect(() => {
     return () => clearInterval(interval);
   }, [alertConfig?.alertsEnabled]);
 
+  // Automatically sync logged-in user's email & 10-digit phone once to alert subscription
+  useEffect(() => {
+    let parsedUser = null;
+    try {
+      const raw = localStorage.getItem("cropguardUser");
+      if (raw) parsedUser = JSON.parse(raw);
+    } catch {
+      parsedUser = null;
+    }
+
+    if (!parsedUser?.email) return;
+    if (alertConfig?.syncedForEmail === parsedUser.email) return;
+
+    fetch(`${API_BASE_URL}/api/climate-alerts/sync-contact`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subscription_id: alertConfig?.subscriptionId || undefined,
+        user_email: parsedUser.email,
+        user_phone: parsedUser.phone || "",
+        lat: alertConfig?.lat || 19.076,
+        lon: alertConfig?.lon || 72.8777,
+        location: alertConfig?.location || location,
+        crop: alertConfig?.crop || cropType || "Tomato"
+      })
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success) {
+          const syncedConfig = {
+            ...alertConfig,
+            alertsEnabled: data.alerts_enabled !== undefined ? data.alerts_enabled : true,
+            subscriptionId: data.subscription_id || alertConfig?.subscriptionId,
+            crop: data.crop || alertConfig?.crop || "Tomato",
+            location: data.location || alertConfig?.location || location,
+            lat: data.lat ?? alertConfig?.lat ?? 19.076,
+            lon: data.lon ?? alertConfig?.lon ?? 72.8777,
+            syncedForEmail: parsedUser.email
+          };
+          setAlertConfig(syncedConfig);
+          localStorage.setItem("cropguard_alert_config", JSON.stringify(syncedConfig));
+        }
+      })
+      .catch(() => {});
+  }, [alertConfig?.syncedForEmail]);
+
   // -----------------------------------------
   // DEMO AI RESULT
   // -----------------------------------------

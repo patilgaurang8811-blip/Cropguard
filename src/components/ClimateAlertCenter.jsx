@@ -299,7 +299,12 @@ export default function ClimateAlertCenter({
                     <div className="hist-content">
                       <strong>{item.title}</strong>
                       <p>{item.body}</p>
-                      <span className="hist-time">{item.created_at}</span>
+                      <span className="hist-time">
+                        {item.created_at}
+                        {(item.user_email || item.user_phone) && (
+                          <> • Linked to {item.user_email || ""}{item.user_email && item.user_phone ? " / " : ""}{item.user_phone ? `+91 ${item.user_phone}` : ""}</>
+                        )}
+                      </span>
                     </div>
                   </div>
                 ))}

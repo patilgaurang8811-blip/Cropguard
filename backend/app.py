@@ -4659,6 +4659,10 @@ def _record_and_maybe_push(sub_doc, eval_result, force_notify=False):
             "subscription_id": sub_doc.get("subscription_id") if sub_doc else None,
             "user_email": sub_doc.get("user_email") if sub_doc else None,
             "user_phone": sub_doc.get("user_phone") if sub_doc else None,
+            "dispatched_to": {
+                "email": sub_doc.get("user_email") if sub_doc else None,
+                "phone": sub_doc.get("user_phone") if sub_doc else None
+            },
             "location": eval_result.get("location"),
             "crop": eval_result.get("crop"),
             "urgency": urgency,
@@ -4726,6 +4730,99 @@ def get_vapid_public_key():
         "success": True,
         "public_key": keys.get("public_key", "")
     })
+
+
+@app.route("/api/climate-alerts/sync-contact", methods=["POST"])
+def sync_climate_alert_contact():
+    """
+    Automatically links or updates a logged-in farmer's registered email &
+    10-digit phone number to their climate alert subscription once.
+    """
+    try:
+        data = request.get_json(force=True) or {}
+        subscription_id = (data.get("subscription_id") or "").strip()
+        user_email = (data.get("user_email") or "").strip().lower() or None
+        user_phone = re.sub(r"\D", "", str(data.get("user_phone") or "")) or None
+        lat = data.get("lat")
+        lon = data.get("lon")
+        location = (data.get("location") or "Maharashtra (Western / Deccan)").strip()
+        crop = (data.get("crop") or "Tomato").strip()
+
+        if not user_email and not user_phone:
+            return jsonify({"success": False, "message": "No contact info to sync."}), 400
+
+        existing = None
+        try:
+            if subscription_id:
+                existing = climate_subscriptions_collection.find_one({"subscription_id": subscription_id})
+            if not existing and user_email:
+                existing = climate_subscriptions_collection.find_one({"user_email": user_email})
+        except Exception as db_err:
+            print(f"Sync contact lookup warning: {db_err}")
+
+        if existing:
+            sub_id = existing.get("subscription_id") or subscription_id or str(uuid.uuid4())
+            try:
+                climate_subscriptions_collection.update_one(
+                    {"_id": existing["_id"]},
+                    {
+                        "$set": {
+                            "subscription_id": sub_id,
+                            "user_email": user_email or existing.get("user_email"),
+                            "user_phone": user_phone or existing.get("user_phone"),
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+            except Exception as db_err:
+                print(f"Sync contact update warning: {db_err}")
+
+            return jsonify({
+                "success": True,
+                "subscription_id": sub_id,
+                "alerts_enabled": bool(existing.get("alerts_enabled", True)),
+                "crop": existing.get("crop", crop),
+                "location": existing.get("location", location),
+                "lat": existing.get("lat", lat),
+                "lon": existing.get("lon", lon),
+                "user_email": user_email or existing.get("user_email"),
+                "user_phone": user_phone or existing.get("user_phone")
+            })
+
+        # Create initial subscription tied to their registered email & phone
+        sub_id = subscription_id or str(uuid.uuid4())
+        lat_val = float(lat) if lat is not None else 19.076
+        lon_val = float(lon) if lon is not None else 72.8777
+        new_doc = {
+            "subscription_id": sub_id,
+            "user_email": user_email,
+            "user_phone": user_phone,
+            "location": location,
+            "lat": lat_val,
+            "lon": lon_val,
+            "crop": crop,
+            "alerts_enabled": True,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
+        }
+        try:
+            climate_subscriptions_collection.insert_one(new_doc)
+        except Exception as db_err:
+            print(f"Sync contact insert warning: {db_err}")
+
+        return jsonify({
+            "success": True,
+            "subscription_id": sub_id,
+            "alerts_enabled": True,
+            "crop": crop,
+            "location": location,
+            "lat": lat_val,
+            "lon": lon_val,
+            "user_email": user_email,
+            "user_phone": user_phone
+        })
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
 
 
 @app.route("/api/climate-alerts/subscribe", methods=["POST"])
@@ -4873,6 +4970,8 @@ def get_climate_alert_history():
                     "urgency": doc.get("urgency"),
                     "title": doc.get("title"),
                     "body": doc.get("body"),
+                    "user_email": doc.get("user_email"),
+                    "user_phone": doc.get("user_phone"),
                     "predicted_threat": doc.get("predicted_threat"),
                     "protective_actions": doc.get("protective_actions", []),
                     "optimal_spray_window": doc.get("optimal_spray_window"),
