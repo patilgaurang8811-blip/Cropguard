@@ -60,6 +60,31 @@ function Dashboard() {
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [selectedRxItem, setSelectedRxItem] = useState(null);
+  const [climateStatus, setClimateStatus] = useState(null);
+
+  let savedAlertConfig = null;
+  try {
+    const rawCfg = localStorage.getItem("cropguard_alert_config");
+    if (rawCfg) savedAlertConfig = JSON.parse(rawCfg);
+  } catch {
+    savedAlertConfig = null;
+  }
+
+  useEffect(() => {
+    if (!savedAlertConfig?.lat || !savedAlertConfig?.lon) return;
+    fetch(
+      `${API_BASE_URL}/api/climate-alerts/check?subscription_id=${encodeURIComponent(
+        savedAlertConfig.subscriptionId || ""
+      )}&lat=${savedAlertConfig.lat}&lon=${savedAlertConfig.lon}&crop=${encodeURIComponent(
+        savedAlertConfig.crop || "Tomato"
+      )}&location=${encodeURIComponent(savedAlertConfig.location || "")}`
+    )
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && d.assessment) setClimateStatus(d.assessment);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     async function fetchDashboardData() {
@@ -89,11 +114,19 @@ function Dashboard() {
 
   return (
     <div className="dashboard">
-      {/* TOP BAR */}
+      {/* UNIFIED CROPGUARD NAVBAR */}
       <header className="dashboard-header">
-        <a href="/" className="dashboard-logo" style={{ textDecoration: "none", color: "inherit" }}>
+        <a href="/" className="dashboard-logo">
           🌿 Crop<span>Guard</span>
+          <span className="logo-badge">PRO</span>
         </a>
+
+        <nav className="dash-nav-links">
+          <a href="/#home">{t("navHome", lang)}</a>
+          <a href="/#detect">{t("navDetect", lang)}</a>
+          <a href="/ocr" className="dash-nav-pill">📷 Camera AI</a>
+          <a href="/dashboard" className="dash-nav-active">📊 {t("navDashboard", lang)}</a>
+        </nav>
 
         <div className="dashboard-actions">
           {/* Language Selector */}
@@ -113,19 +146,12 @@ function Dashboard() {
           </div>
 
           <div className="dashboard-user">
-            <button
-              onClick={() => {
-                window.location.href = "/";
-              }}
-            >
-              🏠 {t("navHome", lang)}
-            </button>
-
             <span className="user-badge">
               👤 {userName}
             </span>
 
             <button
+              className="dash-logout-btn"
               onClick={() => {
                 localStorage.removeItem("cropguardUser");
                 window.location.href = "/";
@@ -150,14 +176,49 @@ function Dashboard() {
             <p>{t("dashSubtitle", lang)}</p>
           </div>
 
-          <button
-            className="detect-btn"
-            onClick={() => {
-              window.location.href = "/#detect";
-            }}
-          >
-            {t("dashBtnDetect", lang)}
-          </button>
+          <div className="welcome-cta-group">
+            <button
+              className="detect-btn"
+              onClick={() => {
+                window.location.href = "/#detect";
+              }}
+            >
+              {t("dashBtnDetect", lang)}
+            </button>
+            <button
+              className="dash-camera-btn"
+              onClick={() => {
+                window.location.href = "/ocr";
+              }}
+            >
+              📷 Live Camera AI & OCR
+            </button>
+          </div>
+        </div>
+
+        {/* CONNECTED FARM PROFILE & LIVE CLIMATE ALERT STRIP */}
+        <div className={`dash-farm-banner urgency-${(climateStatus?.urgency || "normal").toLowerCase()}`}>
+          <div className="dash-farm-info">
+            <div className="dash-farm-title-row">
+              <span className="dash-farm-badge">
+                {savedAlertConfig?.alertsEnabled ? "🔔 Auto-Alerts Active" : "🔔 Alerts Ready"}
+              </span>
+              <strong>
+                {climateStatus?.notification?.title ||
+                  `Farm Monitoring: ${savedAlertConfig?.crop || "Tomato"} • ${savedAlertConfig?.location || "Set GPS on Home"}`}
+              </strong>
+            </div>
+            <div className="dash-farm-meta">
+              {user?.email && <span>✉️ {user.email}</span>}
+              {user?.phone && <span>📱 +91 {user.phone}</span>}
+              {climateStatus?.optimal_spray_window && (
+                <span>🕒 Best Spray Window: <strong>{climateStatus.optimal_spray_window}</strong></span>
+              )}
+            </div>
+          </div>
+          <a href="/#home" className="dash-farm-manage-btn">
+            Manage Farm & Alerts →
+          </a>
         </div>
 
         {/* STAT CARDS */}
