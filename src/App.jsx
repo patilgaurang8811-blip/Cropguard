@@ -1066,8 +1066,9 @@ useEffect(() => {
             type="button"
             className={`nav-ocr-btn ${showOcrScanner ? "active" : ""}`}
             onClick={() => setShowOcrScanner((prev) => !prev)}
+            title="Open Live Camera Disease AI & OCR Scanner"
           >
-            📷 Live Camera AI & OCR
+            📷 Camera AI
           </button>
         </div>
 

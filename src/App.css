@@ -48,7 +48,7 @@ a {
 
 .app {
   width: 100%;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 
@@ -57,52 +57,50 @@ a {
    ===================================================== */
 
 .navbar {
-  height: 76px;
-
+  height: 74px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-
-  padding: 0 7%;
-
-  background: rgba(255, 255, 255, 0.96);
-
-  border-bottom: 1px solid var(--border);
-
+  gap: 20px;
+  padding: 0 clamp(20px, 4vw, 56px);
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid #e2ece5;
   position: sticky;
   top: 0;
-
   z-index: 1000;
-
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 2px 14px rgba(20, 35, 26, 0.04);
 }
 
 .logo {
   text-decoration: none;
-
-  font-size: 25px;
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-size: 22px;
   font-weight: 800;
-
+  letter-spacing: -0.4px;
   color: var(--dark);
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.logo span:last-child {
+.logo > span:first-of-type {
   color: var(--green);
 }
 
 .logo-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.8px;
-  color: #1b7a3e;
+  letter-spacing: 0.7px;
+  color: #15803d;
   background: #e8f7ec;
-  border: 1px solid #c8ecd0;
-  padding: 2px 7px;
-  border-radius: 20px;
+  border: 1px solid #bbf7d0;
+  padding: 2px 8px;
+  border-radius: 999px;
   margin-left: 8px;
 }
 
@@ -113,18 +111,29 @@ a {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
+  flex-wrap: nowrap;
 }
 
 .nav-links a {
   text-decoration: none;
-
-  color: #59645e;
-
+  color: #47554d;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
 
-  transition: 0.25s;
+.nav-links a:hover {
+  color: var(--green);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .nav-links a:hover {
@@ -5794,13 +5803,17 @@ input:focus-visible {
 }
 
 .nav-ocr-btn {
-  background: #e8f7ec;
+  background: #ecfdf5;
   color: #15803d;
   border: 1px solid #bbf7d0;
-  border-radius: 20px;
-  padding: 6px 14px;
+  border-radius: 999px;
+  padding: 7px 14px;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -5810,6 +5823,7 @@ input:focus-visible {
   background: #15803d;
   color: #ffffff;
   border-color: #15803d;
+  box-shadow: 0 4px 12px rgba(21, 128, 61, 0.22);
 }
 
 /* Climate Alert Notification Bell & Floating Toast */
