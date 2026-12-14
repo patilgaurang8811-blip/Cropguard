@@ -11,9 +11,13 @@ import tempfile
 import json
 import urllib.request
 import urllib.parse
+import threading
+import time
+import uuid
 import scipy.ndimage as ndi
 from xai_engine import generate_gradcam_analysis
 from severity_engine import generate_severity_assessment
+from climate_alerts import evaluate_climate_shifts
 
 app = Flask(__name__)
 CORS(app)
@@ -564,6 +568,8 @@ db = client["cropguard"]
 
 users_collection = db["users"]
 detections_collection = db["disease_detections"]
+climate_subscriptions_collection = db["climate_subscriptions"]
+climate_alerts_collection = db["climate_alerts"]
 
 
 # ============================================================
@@ -4537,6 +4543,402 @@ def get_weather():
             "success": False,
             "message": str(e)
         }), 500
+
+
+# ============================================================
+# LIVE CLIMATE SHIFT NOTIFICATIONS & WEB PUSH
+# ============================================================
+
+VAPID_FILE_PATH = os.path.join(os.path.dirname(__file__), "vapid_keys.json")
+_vapid_cache = None
+
+
+def _get_vapid_keys():
+    global _vapid_cache
+    if _vapid_cache is not None:
+        return _vapid_cache
+
+    env_pub = os.environ.get("VAPID_PUBLIC_KEY")
+    env_priv = os.environ.get("VAPID_PRIVATE_KEY")
+    if env_pub and env_priv:
+        _vapid_cache = {"public_key": env_pub, "private_key": env_priv}
+        return _vapid_cache
+
+    if os.path.exists(VAPID_FILE_PATH):
+        try:
+            with open(VAPID_FILE_PATH, "r") as f:
+                _vapid_cache = json.load(f)
+                return _vapid_cache
+        except Exception:
+            pass
+
+    try:
+        import base64
+        from py_vapid import Vapid
+        from cryptography.hazmat.primitives import serialization
+
+        vapid = Vapid()
+        vapid.generate_keys()
+        pub_bytes = vapid.public_key.public_bytes(
+            encoding=serialization.Encoding.X962,
+            format=serialization.PublicFormat.UncompressedPoint
+        )
+        pub_b64 = base64.urlsafe_b64encode(pub_bytes).rstrip(b"=").decode("utf-8")
+        priv_pem = vapid.private_pem().decode("utf-8")
+        _vapid_cache = {"public_key": pub_b64, "private_key": priv_pem}
+        try:
+            with open(VAPID_FILE_PATH, "w") as f:
+                json.dump(_vapid_cache, f)
+        except Exception:
+            pass
+        return _vapid_cache
+    except Exception as e:
+        print(f"VAPID key init warning (Web Push fallback to in-app/SW): {e}")
+        _vapid_cache = {"public_key": "", "private_key": ""}
+        return _vapid_cache
+
+
+def _send_web_push(push_subscription, payload_dict):
+    if not push_subscription:
+        return False
+    keys = _get_vapid_keys()
+    if not keys.get("private_key"):
+        return False
+    try:
+        from pywebpush import webpush
+        webpush(
+            subscription_info=push_subscription,
+            data=json.dumps(payload_dict),
+            vapid_private_key=keys["private_key"],
+            vapid_claims={"sub": "mailto:alerts@cropguard.app"}
+        )
+        return True
+    except Exception as e:
+        print(f"Web Push send warning: {e}")
+        return False
+
+
+def _record_and_maybe_push(sub_doc, eval_result, force_notify=False):
+    """
+    Records an alert in MongoDB and triggers Web Push if urgency is WATCH/URGENT
+    and cooldown (6 hours) or alert_key change allows it.
+    """
+    urgency = eval_result.get("urgency", "NORMAL")
+    alert_key = eval_result.get("alert_key", "")
+    now = datetime.utcnow()
+
+    should_notify = force_notify or (urgency in ("WATCH", "URGENT"))
+    if should_notify and not force_notify and sub_doc:
+        last_key = sub_doc.get("last_alert_key")
+        last_at = sub_doc.get("last_alert_at")
+        if last_key == alert_key and last_at:
+            elapsed_hours = (now - last_at).total_seconds() / 3600.0
+            if elapsed_hours < 6.0:
+                should_notify = False
+
+    if should_notify:
+        alert_record = {
+            "subscription_id": sub_doc.get("subscription_id") if sub_doc else None,
+            "user_email": sub_doc.get("user_email") if sub_doc else None,
+            "location": eval_result.get("location"),
+            "crop": eval_result.get("crop"),
+            "urgency": urgency,
+            "alert_key": alert_key,
+            "title": eval_result["notification"]["title"],
+            "body": eval_result["notification"]["body"],
+            "predicted_threat": eval_result.get("predicted_threat"),
+            "protective_actions": eval_result.get("protective_actions", []),
+            "optimal_spray_window": eval_result.get("optimal_spray_window"),
+            "created_at": now
+        }
+        try:
+            climate_alerts_collection.insert_one(alert_record)
+            if sub_doc and sub_doc.get("subscription_id"):
+                climate_subscriptions_collection.update_one(
+                    {"subscription_id": sub_doc["subscription_id"]},
+                    {"$set": {"last_alert_key": alert_key, "last_alert_at": now}}
+                )
+        except Exception as db_err:
+            print(f"Warning saving climate alert: {db_err}")
+
+        if sub_doc and sub_doc.get("push_subscription"):
+            _send_web_push(
+                sub_doc["push_subscription"],
+                {
+                    "title": eval_result["notification"]["title"],
+                    "body": eval_result["notification"]["body"],
+                    "urgency": urgency,
+                    "crop": eval_result.get("crop"),
+                    "location": eval_result.get("location"),
+                    "url": "/#climate-alerts"
+                }
+            )
+
+    return should_notify
+
+
+@app.route("/api/climate-alerts/vapid-public-key", methods=["GET"])
+def get_vapid_public_key():
+    keys = _get_vapid_keys()
+    return jsonify({
+        "success": True,
+        "public_key": keys.get("public_key", "")
+    })
+
+
+@app.route("/api/climate-alerts/subscribe", methods=["POST"])
+def subscribe_climate_alerts():
+    try:
+        data = request.get_json(force=True) or {}
+        lat = data.get("lat")
+        lon = data.get("lon")
+        crop = (data.get("crop") or "Tomato").strip()
+        location = (data.get("location") or "").strip()
+        user_email = (data.get("user_email") or "").strip() or None
+        push_subscription = data.get("push_subscription")
+        subscription_id = (data.get("subscription_id") or "").strip() or str(uuid.uuid4())
+
+        if lat is None or lon is None:
+            return jsonify({"success": False, "message": "Latitude and longitude are required."}), 400
+
+        lat = float(lat)
+        lon = float(lon)
+
+        sub_doc = {
+            "subscription_id": subscription_id,
+            "user_email": user_email,
+            "location": location or f"{lat:.2f}°, {lon:.2f}°",
+            "lat": lat,
+            "lon": lon,
+            "crop": crop,
+            "alerts_enabled": True,
+            "push_subscription": push_subscription,
+            "updated_at": datetime.utcnow()
+        }
+
+        try:
+            climate_subscriptions_collection.update_one(
+                {"subscription_id": subscription_id},
+                {"$set": sub_doc, "$setOnInsert": {"created_at": datetime.utcnow()}},
+                upsert=True
+            )
+            saved = climate_subscriptions_collection.find_one({"subscription_id": subscription_id})
+            if saved:
+                sub_doc = saved
+        except Exception as db_err:
+            print(f"Warning saving subscription to MongoDB: {db_err}")
+
+        eval_result = evaluate_climate_shifts(lat=lat, lon=lon, crop=crop, place_name=location)
+        notified = _record_and_maybe_push(sub_doc, eval_result, force_notify=False)
+
+        return jsonify({
+            "success": True,
+            "subscription_id": subscription_id,
+            "notified": notified,
+            "assessment": eval_result
+        })
+    except Exception as e:
+        print(f"Subscribe climate alerts error: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@app.route("/api/climate-alerts/unsubscribe", methods=["POST"])
+def unsubscribe_climate_alerts():
+    try:
+        data = request.get_json(force=True) or {}
+        subscription_id = (data.get("subscription_id") or "").strip()
+        if subscription_id:
+            try:
+                climate_subscriptions_collection.update_one(
+                    {"subscription_id": subscription_id},
+                    {"$set": {"alerts_enabled": False, "updated_at": datetime.utcnow()}}
+                )
+            except Exception as db_err:
+                print(f"Unsubscribe warning: {db_err}")
+        return jsonify({"success": True})
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@app.route("/api/climate-alerts/check", methods=["GET"])
+def check_climate_alerts():
+    try:
+        subscription_id = (request.args.get("subscription_id") or "").strip()
+        lat = request.args.get("lat")
+        lon = request.args.get("lon")
+        crop = (request.args.get("crop") or "Tomato").strip()
+        location = (request.args.get("location") or "").strip()
+
+        sub_doc = None
+        if subscription_id:
+            try:
+                sub_doc = climate_subscriptions_collection.find_one({"subscription_id": subscription_id})
+                if sub_doc:
+                    lat = lat if lat is not None else sub_doc.get("lat")
+                    lon = lon if lon is not None else sub_doc.get("lon")
+                    crop = request.args.get("crop") or sub_doc.get("crop") or crop
+                    location = request.args.get("location") or sub_doc.get("location") or location
+            except Exception:
+                pass
+
+        if lat is None or lon is None:
+            return jsonify({"success": False, "message": "Missing location coordinates."}), 400
+
+        eval_result = evaluate_climate_shifts(
+            lat=float(lat),
+            lon=float(lon),
+            crop=crop,
+            place_name=location
+        )
+        notified = _record_and_maybe_push(sub_doc, eval_result, force_notify=False)
+
+        return jsonify({
+            "success": True,
+            "notified": notified,
+            "assessment": eval_result
+        })
+    except Exception as e:
+        print(f"Check climate alerts error: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@app.route("/api/climate-alerts/history", methods=["GET"])
+def get_climate_alert_history():
+    try:
+        subscription_id = (request.args.get("subscription_id") or "").strip()
+        user_email = (request.args.get("user_email") or "").strip()
+
+        query = {}
+        if subscription_id and user_email:
+            query = {"$or": [{"subscription_id": subscription_id}, {"user_email": user_email}]}
+        elif subscription_id:
+            query = {"subscription_id": subscription_id}
+        elif user_email:
+            query = {"user_email": user_email}
+        else:
+            return jsonify({"success": True, "alerts": []})
+
+        alerts = []
+        try:
+            cursor = climate_alerts_collection.find(query).sort("created_at", -1).limit(15)
+            for doc in cursor:
+                alerts.append({
+                    "id": str(doc.get("_id")),
+                    "location": doc.get("location"),
+                    "crop": doc.get("crop"),
+                    "urgency": doc.get("urgency"),
+                    "title": doc.get("title"),
+                    "body": doc.get("body"),
+                    "predicted_threat": doc.get("predicted_threat"),
+                    "protective_actions": doc.get("protective_actions", []),
+                    "optimal_spray_window": doc.get("optimal_spray_window"),
+                    "created_at": doc.get("created_at").strftime("%d %b %Y, %I:%M %p") if doc.get("created_at") else ""
+                })
+        except Exception as db_err:
+            print(f"Climate alert history DB warning: {db_err}")
+
+        return jsonify({"success": True, "alerts": alerts})
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@app.route("/api/climate-alerts/test", methods=["POST"])
+def test_climate_alert():
+    try:
+        data = request.get_json(force=True) or {}
+        subscription_id = (data.get("subscription_id") or "").strip()
+        crop = (data.get("crop") or "Tomato").strip()
+        location = (data.get("location") or "Your Farm Location").strip()
+        push_subscription = data.get("push_subscription")
+
+        if subscription_id and not push_subscription:
+            try:
+                sub_doc = climate_subscriptions_collection.find_one({"subscription_id": subscription_id})
+                if sub_doc:
+                    push_subscription = sub_doc.get("push_subscription")
+                    crop = sub_doc.get("crop") or crop
+                    location = sub_doc.get("location") or location
+            except Exception:
+                pass
+
+        sample_alert = {
+            "success": True,
+            "location": location,
+            "crop": crop,
+            "urgency": "URGENT",
+            "alert_key": f"{crop}|URGENT|TEST_SIMULATION",
+            "notification": {
+                "title": f"🚨 Urgent Crop Alert ({crop}) — {location}",
+                "body": f"Simulated Humidity Surge (58% → 88%) & 14 mm rain in 18h. Take preventive action now!"
+            },
+            "current": {"temperature": 25.0, "humidity": 58.0, "wind_speed": 7.0, "precipitation": 0.0},
+            "forecast_48h": {"max_temp": 29.0, "min_temp": 18.0, "max_humidity": 88.0, "total_rain_mm": 14.0, "max_rain_prob": 85, "max_wind_kmh": 14.0},
+            "shifts": [
+                {
+                    "type": "HUMIDITY_SURGE",
+                    "title": "Sudden Humidity Surge (Simulated Test)",
+                    "detail": "Relative humidity rising from 58% to 88% with 14 mm rain expected in 18h.",
+                    "severity": "HIGH"
+                }
+            ],
+            "predicted_threat": "Fungal Blight & Moisture-Borne Infection",
+            "protective_actions": [
+                "Open field drainage channels immediately before rain starts.",
+                "Apply prophylactic bio-fungicide (Trichoderma viride 5 g/L) or Copper Oxychloride (2.5 g/L) BEFORE rainfall.",
+                "Do NOT spray systemic pesticides right before rain to prevent wash-off."
+            ],
+            "optimal_spray_window": "Today 06:00 AM – 09:00 AM (Before Rain)",
+            "checked_at": datetime.utcnow().isoformat() + "Z"
+        }
+
+        push_sent = False
+        if push_subscription:
+            push_sent = _send_web_push(
+                push_subscription,
+                {
+                    "title": sample_alert["notification"]["title"],
+                    "body": sample_alert["notification"]["body"],
+                    "urgency": "URGENT",
+                    "url": "/#climate-alerts"
+                }
+            )
+
+        return jsonify({
+            "success": True,
+            "push_sent": push_sent,
+            "assessment": sample_alert
+        })
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+def _climate_monitor_loop():
+    """Background daemon that periodically checks active farmer subscriptions."""
+    while True:
+        time.sleep(1800)  # Check every 30 minutes
+        try:
+            subs = list(climate_subscriptions_collection.find({"alerts_enabled": True}).limit(100))
+            for sub in subs:
+                try:
+                    lat = sub.get("lat")
+                    lon = sub.get("lon")
+                    if lat is None or lon is None:
+                        continue
+                    res = evaluate_climate_shifts(
+                        lat=float(lat),
+                        lon=float(lon),
+                        crop=sub.get("crop", "Tomato"),
+                        place_name=sub.get("location", "")
+                    )
+                    _record_and_maybe_push(sub, res, force_notify=False)
+                except Exception as inner_err:
+                    print(f"Background climate check error for sub: {inner_err}")
+        except Exception as loop_err:
+            print(f"Background climate loop error: {loop_err}")
+
+
+_monitor_thread = threading.Thread(target=_climate_monitor_loop, daemon=True)
+_monitor_thread.start()
 
 
 # ============================================================

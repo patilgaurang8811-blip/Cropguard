@@ -54,6 +54,7 @@ update_*.py
 verify_*.py
 add_wheat_engine.py
 backend/models/*.bak
+backend/vapid_keys.json
 .env
 .env.local
 

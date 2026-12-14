@@ -5,6 +5,7 @@ import Dashboard from "./pages/Dashboard";
 import Register from "./pages/Register";
 import PrescriptionModal from "./components/PrescriptionModal";
 import OcrScanner from "./components/OcrScanner";
+import ClimateAlertCenter from "./components/ClimateAlertCenter";
 import { getPrescriptionForDisease } from "./prescriptionData";
 import { t, translateCrop, translateDisease, translateSeverity, translatePhrase } from "./translations";
 import { API_BASE_URL } from "./config";
@@ -125,6 +126,23 @@ const [error, setError] = useState("");
 const [isPrescriptionOpen, setIsPrescriptionOpen] = useState(false);
 const [viewMode, setViewMode] = useState("scan"); // "scan" | "report"
 const [showOcrScanner, setShowOcrScanner] = useState(false);
+
+// Live Climate-Shift Notification Center
+const [isClimateAlertOpen, setIsClimateAlertOpen] = useState(false);
+const [alertConfig, setAlertConfig] = useState(() => {
+  try {
+    const saved = localStorage.getItem("cropguard_alert_config");
+    return saved ? JSON.parse(saved) : { alertsEnabled: false, crop: "Tomato", location: "Maharashtra (Western / Deccan)", lat: 19.076, lon: 72.8777, subscriptionId: "" };
+  } catch {
+    return { alertsEnabled: false, crop: "Tomato", location: "Maharashtra (Western / Deccan)", lat: 19.076, lon: 72.8777, subscriptionId: "" };
+  }
+});
+const [climateAssessment, setClimateAssessment] = useState(null);
+const [alertHistory, setAlertHistory] = useState([]);
+const [alertLoading, setAlertLoading] = useState(false);
+const [alertError, setAlertError] = useState("");
+const [unreadAlerts, setUnreadAlerts] = useState(0);
+const [activeAlertToast, setActiveAlertToast] = useState(null);
 const [activeDossierTab, setActiveDossierTab] = useState("treatment"); // "treatment" | "symptoms" | "organic" | "weather" | "all"
 const [isAdvancedPriorsOpen, setIsAdvancedPriorsOpen] = useState(false);
 const [isSpeaking, setIsSpeaking] = useState(false);
@@ -561,6 +579,268 @@ useEffect(() => {
     fetchLiveWeather({ region: "Maharashtra (Western / Deccan)" });
   }, []);
 
+  // Keep alertConfig coordinates synced when live GPS or weather location updates
+  useEffect(() => {
+    if (liveLocationData?.coords) {
+      setAlertConfig((prev) => {
+        const updated = {
+          ...prev,
+          lat: liveLocationData.coords.lat,
+          lon: liveLocationData.coords.lon,
+          location: liveLocationData.place_name || location || prev.location
+        };
+        localStorage.setItem("cropguard_alert_config", JSON.stringify(updated));
+        return updated;
+      });
+    }
+  }, [liveLocationData, location]);
+
+  // Helper: convert VAPID base64 string to Uint8Array
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  // Helper: trigger native browser / Service Worker OS notification
+  const triggerBrowserNotification = useCallback(async (title, body) => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.showNotification) {
+          await reg.showNotification(title, {
+            body,
+            icon: "/favicon.svg",
+            tag: "cropguard-climate-alert",
+            renotify: true
+          });
+          return;
+        }
+      }
+      new Notification(title, { body, icon: "/favicon.svg" });
+    } catch (e) {
+      console.warn("Notification display warning:", e);
+    }
+  }, []);
+
+  const fetchAlertHistory = useCallback(async (subId) => {
+    try {
+      let emailParam = "";
+      try {
+        const storedUser = localStorage.getItem("cropguardUser");
+        if (storedUser) {
+          const parsed = JSON.parse(storedUser);
+          if (parsed?.email) emailParam = `&user_email=${encodeURIComponent(parsed.email)}`;
+        }
+      } catch {
+        // ignore
+      }
+      const res = await fetch(`${API_BASE_URL}/api/climate-alerts/history?subscription_id=${encodeURIComponent(subId || "")}${emailParam}`);
+      const data = await res.json();
+      if (data.success) {
+        setAlertHistory(data.alerts || []);
+      }
+    } catch {
+      // ignore history errors
+    }
+  }, []);
+
+  const checkClimateAlertsNow = useCallback(async (cropOverride = null, showToastIfAlert = true) => {
+    setAlertLoading(true);
+    setAlertError("");
+    try {
+      const coords = liveLocationData?.coords || weatherData?.coords || { lat: alertConfig.lat || 19.076, lon: alertConfig.lon || 72.8777 };
+      const locName = liveLocationData?.place_name || weatherData?.place_name || alertConfig.location || location;
+      const cropToUse = cropOverride || alertConfig.crop || cropType || "Tomato";
+      const subId = alertConfig.subscriptionId || "";
+
+      const res = await fetch(
+        `${API_BASE_URL}/api/climate-alerts/check?subscription_id=${encodeURIComponent(subId)}&lat=${coords.lat}&lon=${coords.lon}&crop=${encodeURIComponent(cropToUse)}&location=${encodeURIComponent(locName)}`
+      );
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || "Could not check climate alerts.");
+
+      setClimateAssessment(data.assessment);
+      if (subId) fetchAlertHistory(subId);
+
+      if (showToastIfAlert && (data.assessment.urgency === "URGENT" || data.assessment.urgency === "WATCH")) {
+        setUnreadAlerts((n) => (n === 0 ? 1 : n));
+        setActiveAlertToast(data.assessment);
+        if (data.notified) {
+          triggerBrowserNotification(
+            data.assessment.notification?.title,
+            data.assessment.notification?.body
+          );
+        }
+      }
+    } catch (err) {
+      setAlertError(err.message || "Failed to check climate forecast.");
+    } finally {
+      setAlertLoading(false);
+    }
+  }, [alertConfig, cropType, fetchAlertHistory, liveLocationData, location, triggerBrowserNotification, weatherData]);
+
+  async function enableLiveClimateAlerts(selectedCropName) {
+    setAlertLoading(true);
+    setAlertError("");
+    try {
+      // 1. Request browser notification permission
+      let pushSubscription = null;
+      if ("Notification" in window && Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+
+      // 2. Register Service Worker & Web Push subscription if granted
+      if ("serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted") {
+        try {
+          const registration = await navigator.serviceWorker.register("/sw.js");
+          await navigator.serviceWorker.ready;
+          if ("PushManager" in window) {
+            const keyRes = await fetch(`${API_BASE_URL}/api/climate-alerts/vapid-public-key`);
+            const keyData = await keyRes.json();
+            if (keyData.public_key) {
+              const existingSub = await registration.pushManager.getSubscription();
+              if (existingSub) {
+                pushSubscription = existingSub.toJSON();
+              } else {
+                const newSub = await registration.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: urlBase64ToUint8Array(keyData.public_key)
+                });
+                pushSubscription = newSub.toJSON();
+              }
+            }
+          }
+        } catch (swErr) {
+          console.warn("SW/Push setup fallback to foreground notifications:", swErr);
+        }
+      }
+
+      const coords = liveLocationData?.coords || weatherData?.coords || { lat: alertConfig.lat || 19.076, lon: alertConfig.lon || 72.8777 };
+      const locName = liveLocationData?.place_name || weatherData?.place_name || alertConfig.location || location;
+      let userEmail = null;
+      try {
+        const storedUser = localStorage.getItem("cropguardUser");
+        if (storedUser) userEmail = JSON.parse(storedUser)?.email || null;
+      } catch {
+        // ignore
+      }
+
+      const res = await fetch(`${API_BASE_URL}/api/climate-alerts/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subscription_id: alertConfig.subscriptionId || undefined,
+          user_email: userEmail,
+          location: locName,
+          lat: coords.lat,
+          lon: coords.lon,
+          crop: selectedCropName,
+          push_subscription: pushSubscription
+        })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || "Could not enable climate alerts.");
+
+      const nextConfig = {
+        alertsEnabled: true,
+        subscriptionId: data.subscription_id,
+        crop: selectedCropName,
+        location: locName,
+        lat: coords.lat,
+        lon: coords.lon
+      };
+      setAlertConfig(nextConfig);
+      localStorage.setItem("cropguard_alert_config", JSON.stringify(nextConfig));
+      setClimateAssessment(data.assessment);
+      fetchAlertHistory(data.subscription_id);
+
+      // Immediately fire notification on activation
+      if (data.assessment.urgency === "URGENT" || data.assessment.urgency === "WATCH") {
+        setUnreadAlerts((n) => n + 1);
+        setActiveAlertToast(data.assessment);
+        triggerBrowserNotification(
+          data.assessment.notification?.title,
+          data.assessment.notification?.body
+        );
+      } else {
+        triggerBrowserNotification(
+          `🔔 Live Climate Alerts Active (${selectedCropName})`,
+          `Monitoring ${locName}. Current ${data.assessment.current?.temperature}°C, ${data.assessment.current?.humidity}% RH.`
+        );
+      }
+    } catch (err) {
+      setAlertError(err.message || "Could not activate live climate alerts.");
+    } finally {
+      setAlertLoading(false);
+    }
+  }
+
+  async function disableLiveClimateAlerts() {
+    const nextConfig = { ...alertConfig, alertsEnabled: false };
+    setAlertConfig(nextConfig);
+    localStorage.setItem("cropguard_alert_config", JSON.stringify(nextConfig));
+    if (alertConfig.subscriptionId) {
+      fetch(`${API_BASE_URL}/api/climate-alerts/unsubscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription_id: alertConfig.subscriptionId })
+      }).catch(() => {});
+    }
+  }
+
+  async function triggerTestClimateAlert(selectedCropName) {
+    setAlertLoading(true);
+    setAlertError("");
+    try {
+      if ("Notification" in window && Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+      const locName = liveLocationData?.place_name || weatherData?.place_name || alertConfig.location || location;
+      const res = await fetch(`${API_BASE_URL}/api/climate-alerts/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subscription_id: alertConfig.subscriptionId || undefined,
+          crop: selectedCropName,
+          location: locName
+        })
+      });
+      const data = await res.json();
+      if (data.success && data.assessment) {
+        setClimateAssessment(data.assessment);
+        setUnreadAlerts((n) => n + 1);
+        setActiveAlertToast(data.assessment);
+        triggerBrowserNotification(
+          data.assessment.notification?.title,
+          data.assessment.notification?.body
+        );
+      }
+    } catch (err) {
+      setAlertError(err.message || "Could not trigger test notification.");
+    } finally {
+      setAlertLoading(false);
+    }
+  }
+
+  // Automatic check on page load + every 15 minutes when live alerts are enabled
+  useEffect(() => {
+    if (!alertConfig?.alertsEnabled) return;
+    checkClimateAlertsNow(alertConfig.crop, true);
+    const interval = setInterval(() => {
+      checkClimateAlertsNow(alertConfig.crop, true);
+    }, 15 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [alertConfig?.alertsEnabled]);
+
   // -----------------------------------------
   // DEMO AI RESULT
   // -----------------------------------------
@@ -792,6 +1072,27 @@ useEffect(() => {
         </div>
 
         <div className="nav-actions">
+
+          {/* Climate Alert Notification Bell */}
+          <button
+            type="button"
+            className={`nav-bell-btn ${alertConfig?.alertsEnabled ? "alerts-on" : ""}`}
+            onClick={() => {
+              setIsClimateAlertOpen(true);
+              setUnreadAlerts(0);
+              if (!climateAssessment) {
+                checkClimateAlertsNow(alertConfig?.crop || cropType, false);
+              }
+            }}
+            title="Live Climate-Shift Notifications"
+            aria-label="Live Climate-Shift Notifications"
+          >
+            <span>🔔</span>
+            {unreadAlerts > 0 && <span className="nav-bell-badge">{unreadAlerts}</span>}
+            {alertConfig?.alertsEnabled && unreadAlerts === 0 && (
+              <span className="nav-bell-live-dot" title="Auto-alerts active" />
+            )}
+          </button>
 
           {/* Language Switcher */}
           <div className="language-selector">
@@ -2736,6 +3037,71 @@ useEffect(() => {
         wateringMethod={wateringMethod}
         growthStage={growthStage}
       />
+
+      {/* LIVE CLIMATE-SHIFT NOTIFICATION CENTER MODAL */}
+      <ClimateAlertCenter
+        isOpen={isClimateAlertOpen}
+        onClose={() => setIsClimateAlertOpen(false)}
+        alertConfig={alertConfig}
+        assessment={climateAssessment}
+        alertHistory={alertHistory}
+        loading={alertLoading}
+        error={alertError}
+        onEnableAlerts={enableLiveClimateAlerts}
+        onDisableAlerts={disableLiveClimateAlerts}
+        onCheckNow={(cropName) => checkClimateAlertsNow(cropName, false)}
+        onTestAlert={triggerTestClimateAlert}
+        onDetectGps={detectLiveLocation}
+        detectingGps={detectingLocation}
+        lang={lang}
+      />
+
+      {/* FLOATING SLIDE-IN CLIMATE ALERT TOAST */}
+      {activeAlertToast && (
+        <div className={`climate-toast urgency-${(activeAlertToast.urgency || "watch").toLowerCase()}`} role="alert">
+          <div className="climate-toast-top">
+            <strong>{activeAlertToast.notification?.title}</strong>
+            <button
+              type="button"
+              className="climate-toast-close"
+              onClick={() => setActiveAlertToast(null)}
+              aria-label="Dismiss alert"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="climate-toast-body">{activeAlertToast.notification?.body}</p>
+          <div className="climate-toast-actions">
+            <button
+              type="button"
+              className="toast-btn-primary"
+              onClick={() => {
+                setIsClimateAlertOpen(true);
+                setUnreadAlerts(0);
+                setActiveAlertToast(null);
+              }}
+            >
+              🛡️ View Protective Actions
+            </button>
+            <button
+              type="button"
+              className="toast-btn-secondary"
+              onClick={() => {
+                if ("speechSynthesis" in window) {
+                  window.speechSynthesis.cancel();
+                  const u = new SpeechSynthesisUtterance(
+                    `${activeAlertToast.notification?.title}. ${activeAlertToast.notification?.body}. ${(activeAlertToast.protective_actions || [])[0] || ""}`
+                  );
+                  u.lang = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
+                  window.speechSynthesis.speak(u);
+                }
+              }}
+            >
+              🔊 Listen
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   );

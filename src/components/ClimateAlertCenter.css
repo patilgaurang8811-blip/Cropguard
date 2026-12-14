@@ -1,0 +1,463 @@
+.climate-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.climate-modal-panel {
+  background: #ffffff;
+  width: 100%;
+  max-width: 820px;
+  max-height: 90vh;
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.3);
+  text-align: left;
+}
+
+.climate-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 24px;
+  background: #14281c;
+  color: #ffffff;
+  gap: 16px;
+}
+
+.climate-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.climate-bell-badge {
+  font-size: 24px;
+  background: rgba(34, 197, 94, 0.2);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.climate-header-left h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.climate-header-left p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #bbf7d0;
+}
+
+.climate-close-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.climate-modal-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.climate-setup-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.climate-setup-row {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 640px) {
+  .climate-setup-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.climate-field label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #475569;
+  margin-bottom: 6px;
+}
+
+.climate-field select {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.location-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.location-value-pill {
+  flex: 1;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.btn-gps-mini {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.climate-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-enable-alerts,
+.btn-alerts-active {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #ffffff;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn-disable-alerts,
+.btn-check-now,
+.btn-test-alert {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-test-alert {
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.climate-error-banner {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Assessment Card */
+.climate-assessment-card {
+  border-radius: 16px;
+  padding: 18px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.climate-assessment-card.urgency-urgent {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.climate-assessment-card.urgency-watch {
+  border-color: #fde047;
+  background: #fefce8;
+}
+
+.climate-assessment-card.urgency-normal {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.assessment-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.urgency-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 20px;
+}
+
+.pill-urgent {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.pill-watch {
+  background: #eab308;
+  color: #1e293b;
+}
+
+.pill-normal {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.spray-window-pill {
+  font-size: 12px;
+  color: #1e293b;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+
+.assessment-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.assessment-threat {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: #334155;
+}
+
+.climate-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 640px) {
+  .climate-metrics-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.cm-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.cm-box span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.cm-box strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.climate-shifts-list {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.climate-shifts-list h5,
+.climate-actions-checklist h5 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.shift-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.shift-sev {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.sev-high {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.sev-moderate {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.climate-actions-checklist {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.climate-actions-checklist ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: #1e293b;
+  line-height: 1.55;
+}
+
+.assessment-footer-btns {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-alert-audio {
+  background: #0284c7;
+  color: #ffffff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-alert-wa {
+  background: #16a34a;
+  color: #ffffff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.climate-history-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.climate-history-box h5 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.history-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.hist-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.dot-urgent {
+  background: #dc2626;
+}
+
+.dot-watch {
+  background: #eab308;
+}
+
+.dot-normal {
+  background: #16a34a;
+}
+
+.hist-content strong {
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.hist-content p {
+  margin: 2px 0;
+  font-size: 12px;
+  color: #475569;
+}
+
+.hist-time {
+  font-size: 11px;
+  color: #94a3b8;
+}
