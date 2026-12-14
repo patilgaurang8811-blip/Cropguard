@@ -6,6 +6,8 @@ import Register from "./pages/Register";
 import PrescriptionModal from "./components/PrescriptionModal";
 import OcrScanner from "./components/OcrScanner";
 import ClimateAlertCenter from "./components/ClimateAlertCenter";
+import LeafCompareSlider from "./components/LeafCompareSlider";
+import SeverityGaugeAndCalculator from "./components/SeverityGaugeAndCalculator";
 import { getPrescriptionForDisease } from "./prescriptionData";
 import { t, translateCrop, translateDisease, translateSeverity, translatePhrase } from "./translations";
 import { API_BASE_URL } from "./config";
@@ -144,6 +146,36 @@ const [alertError, setAlertError] = useState("");
 const [unreadAlerts, setUnreadAlerts] = useState(0);
 const [activeAlertToast, setActiveAlertToast] = useState(null);
 const [alertDeliveryStatus, setAlertDeliveryStatus] = useState(null);
+
+// Dark Field Command Theme & Scan Pipeline Step
+const [darkMode, setDarkMode] = useState(() => localStorage.getItem("cropguard_theme") === "dark");
+const [scanStep, setScanStep] = useState(0);
+
+useEffect(() => {
+  if (darkMode) {
+    document.body.classList.add("dark-command");
+    localStorage.setItem("cropguard_theme", "dark");
+  } else {
+    document.body.classList.remove("dark-command");
+    localStorage.setItem("cropguard_theme", "light");
+  }
+}, [darkMode]);
+
+useEffect(() => {
+  if (!loading) {
+    setScanStep(0);
+    return;
+  }
+  setScanStep(1);
+  const t1 = setTimeout(() => setScanStep(2), 550);
+  const t2 = setTimeout(() => setScanStep(3), 1200);
+  const t3 = setTimeout(() => setScanStep(4), 1900);
+  return () => {
+    clearTimeout(t1);
+    clearTimeout(t2);
+    clearTimeout(t3);
+  };
+}, [loading]);
 const [activeDossierTab, setActiveDossierTab] = useState("treatment"); // "treatment" | "symptoms" | "organic" | "weather" | "all"
 const [isAdvancedPriorsOpen, setIsAdvancedPriorsOpen] = useState(false);
 const [isSpeaking, setIsSpeaking] = useState(false);
@@ -1155,6 +1187,17 @@ useEffect(() => {
 
         <div className="nav-actions">
 
+          {/* Dark Field Command Theme Toggle */}
+          <button
+            type="button"
+            className={`nav-theme-btn ${darkMode ? "is-dark" : ""}`}
+            onClick={() => setDarkMode((d) => !d)}
+            title={darkMode ? "Switch to Daylight Mode" : "Switch to Dark Field Command Mode"}
+            aria-label="Toggle Theme"
+          >
+            {darkMode ? "☀️" : "🌙"}
+          </button>
+
           {/* Climate Alert Notification Bell */}
           <button
             type="button"
@@ -1688,35 +1731,37 @@ useEffect(() => {
                   )}
                 </div>
 
-                <div
-                  className="specimen-frame"
-                  onClick={() => setIsSpecimenZoomed(true)}
-                  title={t("zoomSpecimen", lang)}
-                >
-                  <img
-                    src={
-                      specimenViewMode === "xai" && result?.xai?.heatmap_base64
-                        ? result.xai.heatmap_base64
-                        : specimenViewMode === "lesion" && result?.severity_assessment?.severity_overlay_base64
-                        ? result.severity_assessment.severity_overlay_base64
-                        : imagePreview || "/images/sample-healthy-leaf.jpg"
-                    }
-                    alt="Analyzed leaf specimen"
-                    className="specimen-img"
+                {specimenViewMode === "xai" && result?.xai?.heatmap_base64 ? (
+                  <LeafCompareSlider
+                    originalSrc={imagePreview || "/images/sample-healthy-leaf.jpg"}
+                    overlaySrc={result.xai.heatmap_base64}
+                    overlayLabel="🔬 Grad-CAM"
+                    onZoom={() => setIsSpecimenZoomed(true)}
                   />
-                  <div className="specimen-badge">
-                    <span>
-                      {specimenViewMode === "xai" ? (
-                        <>🔬 {t("xaiBadgeTitle", lang)} • {result.xai?.layer_inspected || "out_relu"}</>
-                      ) : specimenViewMode === "lesion" ? (
-                        <>🎯 PDI: {result.severity_assessment?.pdi_percentage}% Foliar Damage</>
-                      ) : (
-                        <>🌿 {t("specimenTitle", lang)}</>
-                      )}
-                    </span>
-                    <span className="specimen-zoom-hint">🔍 {t("zoomSpecimen", lang)}</span>
+                ) : specimenViewMode === "lesion" && result?.severity_assessment?.severity_overlay_base64 ? (
+                  <LeafCompareSlider
+                    originalSrc={imagePreview || "/images/sample-healthy-leaf.jpg"}
+                    overlaySrc={result.severity_assessment.severity_overlay_base64}
+                    overlayLabel={`🎯 ${result.severity_assessment.pdi_percentage}% PDI`}
+                    onZoom={() => setIsSpecimenZoomed(true)}
+                  />
+                ) : (
+                  <div
+                    className="specimen-frame"
+                    onClick={() => setIsSpecimenZoomed(true)}
+                    title={t("zoomSpecimen", lang)}
+                  >
+                    <img
+                      src={imagePreview || "/images/sample-healthy-leaf.jpg"}
+                      alt="Analyzed leaf specimen"
+                      className="specimen-img"
+                    />
+                    <div className="specimen-badge">
+                      <span>🌿 {t("specimenTitle", lang)}</span>
+                      <span className="specimen-zoom-hint">🔍 {t("zoomSpecimen", lang)}</span>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* XAI SALIENCE METRICS (Visible in XAI view) */}
                 {specimenViewMode === "xai" && result.xai && (
@@ -1848,35 +1893,14 @@ useEffect(() => {
                 </div>
 
                 <div className="severity-card-grid">
-                  {/* Gauge 1: PDI Damage Meter */}
+                  {/* Gauge 1: Animated PDI Speedometer & Smart Tank-Mix Calculator */}
                   <div className="severity-gauge-panel">
-                    <div className="gauge-panel-top">
-                      <span className="gauge-title">{t("severityPdiLabel", lang)}</span>
-                      <span className="gauge-value">{result.severity_assessment.pdi_percentage}%</span>
-                    </div>
-                    <div className="pdi-track">
-                      <div
-                        className="pdi-fill"
-                        style={{
-                          width: `${Math.min(100, Math.max(5, result.severity_assessment.pdi_percentage))}%`,
-                          backgroundColor:
-                            result.severity_assessment.pdi_percentage <= 5
-                              ? "#10b981"
-                              : result.severity_assessment.pdi_percentage <= 15
-                              ? "#eab308"
-                              : result.severity_assessment.pdi_percentage <= 30
-                              ? "#f97316"
-                              : "#ef4444"
-                        }}
-                      ></div>
-                    </div>
-                    <div className="pdi-scale-labels">
-                      <span>0% (Immune)</span>
-                      <span>15% (Mild)</span>
-                      <span>30% (Severe)</span>
-                      <span>50%+ (Destructive)</span>
-                    </div>
-                    <p className="gauge-desc">{result.severity_assessment.icar_scale?.description}</p>
+                    <SeverityGaugeAndCalculator
+                      pdi={result.severity_assessment.pdi_percentage}
+                      icarDescription={result.severity_assessment.icar_scale?.description}
+                      etlStatus={result.severity_assessment.etl_analysis?.status}
+                      dosageString={rx?.schedule?.[0]?.dosage || "2.0 ml / Liter"}
+                    />
                   </div>
 
                   {/* Gauge 2: Economic Threshold Level (ETL) Status & Action */}
@@ -2342,17 +2366,29 @@ useEffect(() => {
                 </div>
 
 
-                <div className="image-preview-container">
-  <img
-    src={imagePreview}
-    alt="Selected crop"
-    className="crop-preview"
-  />
+                <div className={`image-preview-container ${loading ? "is-scanning" : ""}`}>
+                  <img
+                    src={imagePreview}
+                    alt="Selected crop"
+                    className="crop-preview"
+                  />
 
-  <div className="image-ready">
-    {t("imageReady", lang)}
-  </div>
-</div>
+                  {loading ? (
+                    <div className="ai-scan-overlay" role="status" aria-live="polite">
+                      <div className="ai-laser-beam" />
+                      <div className="ai-pipeline-steps">
+                        <span className={scanStep >= 1 ? "done" : ""}>1. 4-View TTA</span>
+                        <span className={scanStep >= 2 ? "done" : ""}>2. MobileNetV2</span>
+                        <span className={scanStep >= 3 ? "done" : ""}>3. Grad-CAM XAI</span>
+                        <span className={scanStep >= 4 ? "done" : ""}>4. ICAR / ETL</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="image-ready">
+                      {t("imageReady", lang)}
+                    </div>
+                  )}
+                </div>
 
 
 {/* ================= LIVE AGRO-WEATHER RADAR ================= */}

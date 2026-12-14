@@ -256,6 +256,93 @@ function Dashboard() {
           </div>
         </div>
 
+        {/* INTERACTIVE TELEMETRY CHARTS (DONUT + CROP BREAKDOWN) */}
+        {!loading && stats.total_scans > 0 && (() => {
+          const total = Math.max(1, stats.total_scans);
+          const healthyPct = Math.round((stats.healthy_crops / total) * 100);
+          const diseasePct = 100 - healthyPct;
+          const circumference = 2 * Math.PI * 44;
+          const healthyDash = (healthyPct / 100) * circumference;
+
+          const cropCounts = {};
+          detections.forEach((d) => {
+            const c = d.crop || "Other";
+            cropCounts[c] = (cropCounts[c] || 0) + 1;
+          });
+          const topCrops = Object.entries(cropCounts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5);
+          const maxCropCount = topCrops[0]?.[1] || 1;
+
+          return (
+            <div className="dash-charts-grid">
+              {/* Chart 1: SVG Health Donut */}
+              <div className="dash-chart-card">
+                <div className="dash-chart-header">
+                  <h3>🩺 Canopy Health Breakdown</h3>
+                  <span className="dash-chart-sub">Healthy vs. Infected Scans</span>
+                </div>
+                <div className="dash-donut-row">
+                  <svg viewBox="0 0 116 116" className="dash-donut-svg">
+                    <circle cx="58" cy="58" r="44" fill="none" stroke="#fecaca" strokeWidth="14" />
+                    <circle
+                      cx="58"
+                      cy="58"
+                      r="44"
+                      fill="none"
+                      stroke="#16a34a"
+                      strokeWidth="14"
+                      strokeDasharray={`${healthyDash} ${circumference}`}
+                      strokeLinecap="round"
+                      transform="rotate(-90 58 58)"
+                    />
+                    <text x="58" y="55" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f172a">
+                      {healthyPct}%
+                    </text>
+                    <text x="58" y="70" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#64748b">
+                      HEALTHY
+                    </text>
+                  </svg>
+                  <div className="dash-donut-legend">
+                    <div className="legend-row">
+                      <span className="leg-dot green" />
+                      <span>Healthy Foliage: <strong>{stats.healthy_crops} ({healthyPct}%)</strong></span>
+                    </div>
+                    <div className="legend-row">
+                      <span className="leg-dot red" />
+                      <span>Infected Foliage: <strong>{stats.diseases_found} ({diseasePct}%)</strong></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Chart 2: Top Scanned Crops */}
+              <div className="dash-chart-card">
+                <div className="dash-chart-header">
+                  <h3>🌾 Recent Crop Distribution</h3>
+                  <span className="dash-chart-sub">Most inspected crops</span>
+                </div>
+                <div className="dash-bars-list">
+                  {topCrops.map(([cropLabel, cnt]) => (
+                    <div key={cropLabel} className="dash-bar-item">
+                      <div className="dash-bar-labels">
+                        <span>{translateCrop(cropLabel, lang)}</span>
+                        <strong>{cnt} scans</strong>
+                      </div>
+                      <div className="dash-bar-track">
+                        <div
+                          className="dash-bar-fill"
+                          style={{ width: `${Math.max(10, Math.round((cnt / maxCropCount) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* DETECT PROMPT BOX */}
         <div className="detection-box">
           <div className="detection-icon">🔬</div>
