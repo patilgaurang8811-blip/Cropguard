@@ -74,25 +74,29 @@ def generate_gradcam_analysis(model, pil_img: Image.Image, target_class_idx: int
             except Exception:
                 func = model
 
-            if func is not None and hasattr(func, "get_layer"):
-                try:
-                    mb = func.get_layer("mobilenetv2_1.00_128")
-                except Exception:
-                    pass
-                try:
-                    gap = func.get_layer("global_average_pooling2d")
-                except Exception:
-                    pass
-                try:
-                    dense = func.get_layer("dense")
-                except Exception:
-                    pass
+            if func is not None and hasattr(func, "layers"):
+                for lyr in func.layers:
+                    lname = lyr.name.lower()
+                    if mb is None and "mobilenetv2" in lname:
+                        mb = lyr
+                    elif gap is None and isinstance(lyr, tf.keras.layers.GlobalAveragePooling2D):
+                        gap = lyr
+                    elif isinstance(lyr, tf.keras.layers.Dense):
+                        dense = lyr
 
         # If sublayer extraction succeeded, calculate gradients via MobileNetV2 features
         if mb is not None and gap is not None and dense is not None:
             layer_name = mb.layers[-1].name if mb.layers else "Conv_1/out_relu"
+            uses_mb_preprocess = any(
+                "true_divide" in l.name.lower() or "rescaling" in l.name.lower()
+                for l in (func.layers if hasattr(func, "layers") else [])
+            )
+            mb_input = (
+                tf.keras.applications.mobilenet_v2.preprocess_input(input_tensor)
+                if uses_mb_preprocess else input_tensor
+            )
             with tf.GradientTape() as tape:
-                conv_features = mb(input_tensor, training=False)
+                conv_features = mb(mb_input, training=False)
                 tape.watch(conv_features)
                 pooled = gap(conv_features)
                 preds = dense(pooled)

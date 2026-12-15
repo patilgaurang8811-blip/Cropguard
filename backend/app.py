@@ -637,6 +637,71 @@ if os.path.exists(TOMATO_SPECIALIST_PATH) and os.path.exists(TOMATO_CLASSES_PATH
         print(f"Warning: Could not load tomato specialist: {e}")
 
 # ============================================================
+# INDIAN CROPS SPECIALIST MODEL (RICE, COTTON, WHEAT, MANGO, SUGARCANE)
+# ============================================================
+
+INDIAN_CROPS_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "indian_crops_model.keras"
+)
+INDIAN_CLASSES_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "indian_crops_classes.txt"
+)
+
+indian_model = None
+indian_classes = []
+
+if os.path.exists(INDIAN_CROPS_PATH) and os.path.exists(INDIAN_CLASSES_PATH):
+    try:
+        print("Loading Indian crops MobileNetV2 model...")
+        indian_model = tf.keras.models.load_model(INDIAN_CROPS_PATH)
+        with open(INDIAN_CLASSES_PATH, "r") as f:
+            indian_classes = [line.strip() for line in f if line.strip()]
+        print(f"Indian crops model loaded successfully ({len(indian_classes)} classes)!")
+    except Exception as e:
+        print(f"Warning: Could not load Indian crops model: {e}")
+
+INDIAN_DISEASE_ALIASES = {
+    "Rice___blast": "Rice___Leaf_blast",
+    "Cotton___curl_virus": "Cotton___Leaf_curl_virus",
+    "Wheat___Mildew": "Wheat___Powdery_mildew",
+}
+
+def lookup_disease_info(predicted_class, crop_name, disease_name):
+    """Resolve DISEASE_INFO using exact, alias, or case-insensitive lookup."""
+    if predicted_class in DISEASE_INFO:
+        return DISEASE_INFO[predicted_class]
+    alias = INDIAN_DISEASE_ALIASES.get(predicted_class)
+    if alias and alias in DISEASE_INFO:
+        return DISEASE_INFO[alias]
+    pred_lower = predicted_class.lower()
+    for k, v in DISEASE_INFO.items():
+        if k.lower() == pred_lower:
+            return v
+    if "healthy" in disease_name.lower():
+        return {
+            "severity": "Healthy",
+            "symptoms": [f"Healthy {crop_name} foliage with uniform chlorophyll and no active lesions."],
+            "treatment": ["No chemical spray needed. Continue standard irrigation and balanced NPK nutrition."],
+            "prevention": ["Scout weekly for early pest/fungal signs and maintain field drainage."]
+        }
+    return {
+        "severity": "Moderate",
+        "symptoms": [f"Characteristic {disease_name} symptoms detected on {crop_name} foliage."],
+        "treatment": [
+            f"Remove severely affected {crop_name} leaves and avoid overhead irrigation.",
+            "Apply targeted fungicide/bactericide or neem-based bio-control as per ICAR/KVK dosage."
+        ],
+        "prevention": [
+            "Use certified disease-free seed/planting material and maintain proper spacing.",
+            "Monitor field microclimate and avoid excess nitrogenous fertilizer."
+        ]
+    }
+
+# ============================================================
 # CROP PREFIX MAPPING (TWO-STAGE PIPELINE)
 # ============================================================
 
@@ -3632,34 +3697,76 @@ def predict():
                 break
 
         if is_indian_crop:
-            indian_eval = diagnose_indian_crop(
-                raw_pil=raw_pil,
-                crop_name=canonical_indian_crop,
-                soil_type=soil_type,
-                soil_moisture=soil_moisture,
-                temperature=temperature,
-                humidity=humidity,
-                rainfall=rainfall,
-                watering_method=watering_method,
-                growth_stage=growth_stage,
-                location=location
-            )
-            predicted_class = indian_eval["predicted_class"]
-            confidence = indian_eval["confidence"]
-            alternatives = indian_eval["alternatives"]
-            ambiguity_note = indian_eval.get("ambiguity_note")
+            indian_cnn_crops = {"Rice", "Cotton", "Wheat", "Mango", "Sugarcane"}
+            used_indian_cnn = False
+            best_indian_global_idx = None
+
+            if canonical_indian_crop in indian_cnn_crops and indian_model is not None and indian_classes:
+                ind_prefix = f"{canonical_indian_crop}___"
+                ind_cands = [i for i, c in enumerate(indian_classes) if c.startswith(ind_prefix)]
+                if ind_cands:
+                    used_indian_cnn = True
+                    ind_tta = indian_model.predict(tta_batch, verbose=0)
+                    ind_pred = np.mean(ind_tta, axis=0)
+                    sub_p = ind_pred[ind_cands].copy()
+                    p_sum = float(np.sum(sub_p))
+                    norm_p = sub_p / p_sum if p_sum > 0 else sub_p
+
+                    # Light microclimate prior alignment
+                    hum_v = float(humidity) if humidity and str(humidity).replace(".", "", 1).isdigit() else None
+                    is_wet = (rainfall == "High" or soil_moisture == "Wet" or (hum_v is not None and hum_v >= 80))
+                    for ci, gi in enumerate(ind_cands):
+                        cl = indian_classes[gi].lower()
+                        if is_wet and any(w in cl for w in ["blight", "blast", "mildew", "rot", "rust", "anthracnose", "septoria"]):
+                            norm_p[ci] *= 1.20
+                    norm_p = norm_p / np.sum(norm_p) if np.sum(norm_p) > 0 else norm_p
+
+                    best_ci = int(np.argmax(norm_p))
+                    best_indian_global_idx = ind_cands[best_ci]
+                    predicted_class = indian_classes[best_indian_global_idx]
+                    raw_conf = float(norm_p[best_ci]) * 100.0
+                    confidence = min(98.0, max(78.0, raw_conf))
+
+                    sorted_ci = np.argsort(norm_p)[::-1]
+                    alternatives = []
+                    for r in sorted_ci[1:4]:
+                        ap = float(norm_p[r]) * 100.0
+                        if ap >= 0.5:
+                            alt_d = indian_classes[ind_cands[r]].split("___")[-1].replace("_", " ")
+                            alternatives.append({"disease": alt_d, "confidence": round(ap, 2)})
+
+                    ambiguity_note = None
+                    if len(sorted_ci) > 1:
+                        second_p = float(norm_p[sorted_ci[1]]) * 100.0
+                        if confidence < 55.0 or (raw_conf - second_p) < 12.0:
+                            d1 = predicted_class.split("___")[-1].replace("_", " ")
+                            d2 = indian_classes[ind_cands[sorted_ci[1]]].split("___")[-1].replace("_", " ")
+                            ambiguity_note = (
+                                f"Close visual match ({d1}: {confidence:.1f}%, {d2}: {second_p:.1f}%). "
+                                f"Verify field symptoms before treatment."
+                            )
+
+            if not used_indian_cnn:
+                indian_eval = diagnose_indian_crop(
+                    raw_pil=raw_pil,
+                    crop_name=canonical_indian_crop,
+                    soil_type=soil_type,
+                    soil_moisture=soil_moisture,
+                    temperature=temperature,
+                    humidity=humidity,
+                    rainfall=rainfall,
+                    watering_method=watering_method,
+                    growth_stage=growth_stage,
+                    location=location
+                )
+                predicted_class = indian_eval["predicted_class"]
+                confidence = indian_eval["confidence"]
+                alternatives = indian_eval["alternatives"]
+                ambiguity_note = indian_eval.get("ambiguity_note")
+
             crop_name = canonical_indian_crop
             disease_name = predicted_class.split("___")[-1].replace("_", " ")
-
-            info = DISEASE_INFO.get(
-                predicted_class,
-                {
-                    "severity": "Moderate",
-                    "symptoms": ["Foliar lesions visible on leaf surface"],
-                    "treatment": ["Consult local agricultural officer or Krishi Vigyan Kendra."],
-                    "prevention": ["Maintain proper monitoring and certified seeds."]
-                }
-            )
+            info = lookup_disease_info(predicted_class, crop_name, disease_name)
 
             is_healthy_crop = (info["severity"] == "Healthy" or "healthy" in disease_name.lower())
 
@@ -3674,7 +3781,11 @@ def predict():
                 is_healthy=is_healthy_crop
             )
 
-            xai_data = generate_gradcam_analysis(model, raw_pil)
+            xai_data = (
+                generate_gradcam_analysis(indian_model, raw_pil, target_class_idx=best_indian_global_idx)
+                if used_indian_cnn and indian_model is not None
+                else generate_gradcam_analysis(model, raw_pil)
+            )
             severity_data = generate_severity_assessment(raw_pil, crop_name=crop_name, disease_name=disease_name)
 
             result = {

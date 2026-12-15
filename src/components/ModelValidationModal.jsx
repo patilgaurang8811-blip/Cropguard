@@ -30,13 +30,13 @@ export default function ModelValidationModal({ isOpen, onClose }) {
             </div>
             <div className="mv-kpi">
               <span>Model Footprint</span>
-              <strong>35.11 MB + 9.25 MB</strong>
-              <small>General V3 + Tomato Specialist</small>
+              <strong>35.1 + 21.5 + 9.3 MB</strong>
+              <small>General + Indian Crops + Tomato</small>
             </div>
             <div className="mv-kpi">
-              <span>Pathology Classes</span>
-              <strong>38 + 10 Indian Crops</strong>
-              <small>Dual-Stage Vision + Prior Engine</small>
+              <span>CNN Pathology Classes</span>
+              <strong>38 + 42 Indian + 4 Tomato</strong>
+              <small>3 MobileNetV2 Models + Prior Engine</small>
             </div>
             <div className="mv-kpi">
               <span>Inference Pipeline</span>
@@ -55,8 +55,8 @@ export default function ModelValidationModal({ isOpen, onClose }) {
               </div>
               <div className="mv-pipe-arrow">→</div>
               <div className="mv-pipe-step">
-                <strong>2. Dual-Stage CNN</strong>
-                <span>MobileNetV2 (38 classes) + Tomato Specialist + Indian Crop Engine</span>
+                <strong>2. Tri-Model MobileNetV2</strong>
+                <span>38-Class General + 42-Class Indian Crops (Rice, Cotton, Wheat, Mango, Sugarcane) + Tomato Specialist</span>
               </div>
               <div className="mv-pipe-arrow">→</div>
               <div className="mv-pipe-step">
