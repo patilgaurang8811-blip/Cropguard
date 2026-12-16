@@ -893,11 +893,11 @@
 
   grid-template-columns:
     1.1fr
-    1.7fr
-    0.8fr
-    1.3fr
-    1fr
-    1fr;
+    1.5fr
+    0.75fr
+    1.25fr
+    0.95fr
+    1.55fr;
 
   gap: 12px;
 
@@ -1368,4 +1368,46 @@
   background: #16a34a;
   color: #ffffff;
   border-color: #16a34a;
+}
+
+.dash-top-recovery-btn {
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1.5px solid #16a34a;
+  background: #ecfdf5;
+  color: #15803d;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dash-top-recovery-btn:hover {
+  background: #16a34a;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.25);
+}
+
+.dash-compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.dash-compare-upload-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+}
+
+.dash-compare-upload-btn:hover {
+  filter: brightness(1.06);
 }

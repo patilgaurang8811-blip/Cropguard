@@ -197,6 +197,18 @@ function Dashboard() {
             >
               📷 Live Camera AI & OCR
             </button>
+            {detections.some((d) => !d.is_healthy) && (
+              <button
+                type="button"
+                className="dash-top-recovery-btn"
+                onClick={() => {
+                  const firstInfected = detections.find((d) => !d.is_healthy);
+                  if (firstInfected) setRecoveryTarget(firstInfected);
+                }}
+              >
+                🔄 Check Crop Recovery
+              </button>
+            )}
           </div>
         </div>
 
@@ -385,12 +397,28 @@ function Dashboard() {
                   <span className="dash-compare-badge">LONGITUDINAL RECOVERY TRACKER</span>
                   <h3>📈 Treatment Recovery Comparison (Baseline vs. Follow-Up)</h3>
                 </div>
-                <div className={`dash-recovery-pill ${isImproved ? "improved" : isWorsened ? "worsened" : "stable"}`}>
-                  {isImproved
-                    ? `✅ Improved (-${delta}% PDI) — Treatment Effective`
-                    : isWorsened
-                    ? `⚠️ Spread (+${Math.abs(delta)}% PDI) — Switch Molecule`
-                    : "⚖️ Stable (0% PDI Change)"}
+                <div className="dash-compare-actions">
+                  <div className={`dash-recovery-pill ${isImproved ? "improved" : isWorsened ? "worsened" : "stable"}`}>
+                    {isImproved
+                      ? `✅ Improved (-${delta}% PDI) — Treatment Effective`
+                      : isWorsened
+                      ? `⚠️ Spread (+${Math.abs(delta)}% PDI) — Switch Molecule`
+                      : "⚖️ Stable (0% PDI Change)"}
+                  </div>
+                  {detections.some((d) => !d.is_healthy) && (
+                    <button
+                      type="button"
+                      className="dash-compare-upload-btn"
+                      onClick={() => {
+                        const target = !scanA.is_healthy
+                          ? scanA
+                          : detections.find((d) => !d.is_healthy);
+                        if (target) setRecoveryTarget(target);
+                      }}
+                    >
+                      📸 Upload Follow-Up Leaf
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -581,6 +609,7 @@ function Dashboard() {
         isOpen={!!recoveryTarget}
         onClose={() => setRecoveryTarget(null)}
         baseline={recoveryTarget}
+        infectedScans={detections.filter((d) => !d.is_healthy)}
         userEmail={user?.email}
         onSuccess={fetchDashboardData}
       />

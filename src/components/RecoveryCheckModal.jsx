@@ -4,7 +4,7 @@ import "./RecoveryCheckModal.css";
 
 function deriveBaselinePdi(item) {
   if (!item) return 15;
-  if (typeof item.pdi === "number") return item.pdi;
+  if (typeof item.pdi === "number" && item.pdi > 0) return item.pdi;
   const s = (item.severity || "").toLowerCase();
   if (s === "healthy" || item.is_healthy) return 0;
   if (s.includes("mild") || s.includes("low")) return 5;
@@ -14,7 +14,9 @@ function deriveBaselinePdi(item) {
 }
 
 function deriveBaselineGrade(item, pdiVal) {
-  if (item && typeof item.icar_grade === "number") return item.icar_grade;
+  if (item && typeof item.icar_grade === "number" && item.icar_grade > 0) {
+    return item.icar_grade;
+  }
   if (pdiVal === 0) return 0;
   if (pdiVal <= 5) return 1;
   if (pdiVal <= 15) return 2;
@@ -27,9 +29,11 @@ export default function RecoveryCheckModal({
   isOpen,
   onClose,
   baseline,
+  infectedScans = [],
   userEmail,
   onSuccess,
 }) {
+  const [selectedBaseline, setSelectedBaseline] = useState(baseline);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,6 +42,7 @@ export default function RecoveryCheckModal({
   const [viewTab, setViewTab] = useState("original");
 
   useEffect(() => {
+    setSelectedBaseline(baseline);
     setFile(null);
     setPreviewUrl("");
     setError("");
@@ -45,11 +50,20 @@ export default function RecoveryCheckModal({
     setViewTab("original");
   }, [baseline, isOpen]);
 
-  if (!isOpen || !baseline) return null;
+  if (!isOpen || !selectedBaseline) return null;
 
-  const basePdi = deriveBaselinePdi(baseline);
-  const baseGrade = deriveBaselineGrade(baseline, basePdi);
-  const baseEtl = baseline.etl_status || (basePdi >= 10 ? "BREACHED" : "SUB_ETL");
+  const basePdi = deriveBaselinePdi(selectedBaseline);
+  const baseGrade = deriveBaselineGrade(selectedBaseline, basePdi);
+  const baseEtl = selectedBaseline.etl_status || (basePdi >= 10 ? "BREACHED" : "SUB_ETL");
+
+  function handleBaselineSwitch(id) {
+    const found = infectedScans.find((s) => s.id === id);
+    if (found) {
+      setSelectedBaseline(found);
+      setReport(null);
+      setError("");
+    }
+  }
 
   function handleFileChange(e) {
     const chosen = e.target.files?.[0];
@@ -70,12 +84,12 @@ export default function RecoveryCheckModal({
     try {
       const formData = new FormData();
       formData.append("image", file);
-      formData.append("crop", baseline.crop || "Auto-Detect");
-      formData.append("baseline_scan_id", baseline.id || "");
+      formData.append("crop", selectedBaseline.crop || "Auto-Detect");
+      formData.append("baseline_scan_id", selectedBaseline.id || "");
       formData.append("baseline_pdi", String(basePdi));
       formData.append("baseline_icar_grade", String(baseGrade));
       formData.append("baseline_etl_status", baseEtl);
-      formData.append("baseline_disease", baseline.disease || "");
+      formData.append("baseline_disease", selectedBaseline.disease || "");
       if (userEmail) formData.append("user_email", userEmail);
 
       const res = await fetch(`${API_BASE_URL}/check-recovery`, {
@@ -105,13 +119,17 @@ export default function RecoveryCheckModal({
       ? res.severity_assessment.lesion_overlay_base64
       : previewUrl;
 
+  const barPct = rec
+    ? Math.max(0, Math.min(100, Math.round(rec.recovery_pct || 0)))
+    : 0;
+
   return (
     <div className="rcm-overlay" onClick={onClose}>
       <div className="rcm-modal" onClick={(e) => e.stopPropagation()}>
         <div className="rcm-header">
           <div>
             <span className="rcm-badge">LONGITUDINAL RECOVERY CHECK</span>
-            <h3>🔄 Follow-Up Recovery Analysis</h3>
+            <h3>🔄 Follow-Up Crop Recovery Analysis</h3>
           </div>
           <button type="button" className="rcm-close" onClick={onClose} aria-label="Close">
             ✕
@@ -119,13 +137,29 @@ export default function RecoveryCheckModal({
         </div>
 
         <div className="rcm-body">
-          {/* Baseline Summary Card */}
+          {/* Baseline Selector + Day 0 Summary */}
           <div className="rcm-baseline-box">
+            {infectedScans.length > 1 && (
+              <div className="rcm-baseline-select-row">
+                <label htmlFor="rcm-baseline-select">Compare Against Saved Infected Scan:</label>
+                <select
+                  id="rcm-baseline-select"
+                  value={selectedBaseline.id || ""}
+                  onChange={(e) => handleBaselineSwitch(e.target.value)}
+                >
+                  {infectedScans.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.crop} — {s.disease} ({s.detected_at || "Recorded"})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="rcm-baseline-title">
-              <strong>Baseline (Day 0):</strong> {baseline.crop} — {baseline.disease}
+              <strong>Baseline (Day 0):</strong> {selectedBaseline.crop} — {selectedBaseline.disease}
             </div>
             <div className="rcm-baseline-metrics">
-              <span>Date: <strong>{baseline.detected_at || "Recorded"}</strong></span>
+              <span>Date: <strong>{selectedBaseline.detected_at || "Recorded"}</strong></span>
               <span>PDI: <strong>{basePdi}%</strong></span>
               <span>ICAR: <strong>Grade {baseGrade}</strong></span>
               <span>ETL: <strong>{baseEtl}</strong></span>
@@ -164,6 +198,18 @@ export default function RecoveryCheckModal({
                 <span className="rcm-status-tag">{rec.status}</span>
                 <strong>{rec.headline}</strong>
               </div>
+
+              {rec.pdi_delta > 0 && (
+                <div className="rcm-progress-wrap">
+                  <div className="rcm-progress-labels">
+                    <span>Lesion Recovery Progress</span>
+                    <strong>{barPct}% Recovered</strong>
+                  </div>
+                  <div className="rcm-progress-track">
+                    <div className="rcm-progress-fill" style={{ width: `${barPct}%` }} />
+                  </div>
+                </div>
+              )}
 
               <div className="rcm-grid">
                 {/* Left: Visual Evidence with XAI / Lesion Toggles */}

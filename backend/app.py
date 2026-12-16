@@ -4377,12 +4377,12 @@ def check_recovery():
             except (TypeError, ValueError):
                 return default
 
-        if baseline_doc and baseline_doc.get("pdi") is not None:
+        if baseline_doc and baseline_doc.get("pdi") is not None and float(baseline_doc.get("pdi")) > 0:
             pdi_before = float(baseline_doc.get("pdi"))
         else:
             pdi_before = _parse_float(request.form.get("baseline_pdi"), 15.0)
 
-        if baseline_doc and baseline_doc.get("icar_grade") is not None:
+        if baseline_doc and baseline_doc.get("icar_grade") is not None and int(baseline_doc.get("icar_grade")) > 0:
             icar_before = int(baseline_doc.get("icar_grade"))
         else:
             icar_before = _parse_int(request.form.get("baseline_icar_grade"), 2)
