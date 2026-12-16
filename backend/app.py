@@ -4328,6 +4328,139 @@ def dashboard_stats():
         }), 500
 
 
+@app.route("/check-recovery", methods=["POST"])
+def check_recovery():
+    """
+    Follow-up recovery check against a saved infected baseline scan.
+    Reuses the full /predict pipeline (Tri-Model MobileNetV2 + TTA + Grad-CAM + ExG)
+    and computes PDI, ICAR Grade, ETL, and recovery verdict.
+    """
+    try:
+        # Reuse full /predict pipeline on the uploaded follow-up image
+        pred_resp = predict()
+        if isinstance(pred_resp, tuple):
+            resp_obj, status_code = pred_resp
+            if status_code != 200:
+                return resp_obj, status_code
+        else:
+            resp_obj = pred_resp
+
+        payload = resp_obj.get_json()
+        if not payload or not payload.get("success"):
+            return jsonify(payload or {"success": False, "message": "Prediction failed."}), 400
+
+        new_res = payload["result"]
+        sev = new_res.get("severity_assessment") or {}
+        pdi_after = float(sev.get("pdi_percentage") or 0.0)
+        icar_after = int(sev.get("icar_scale", {}).get("grade", 0) or 0)
+        etl_after = sev.get("etl_analysis", {}).get("status", "UNKNOWN")
+
+        # Resolve baseline scan from MongoDB if available, else use form fallback
+        baseline_id = (request.form.get("baseline_scan_id") or "").strip()
+        baseline_doc = None
+        if baseline_id:
+            try:
+                from bson import ObjectId
+                baseline_doc = detections_collection.find_one({"_id": ObjectId(baseline_id)})
+            except Exception:
+                baseline_doc = None
+
+        def _parse_float(val, default=0.0):
+            try:
+                return float(val)
+            except (TypeError, ValueError):
+                return default
+
+        def _parse_int(val, default=0):
+            try:
+                return int(float(val))
+            except (TypeError, ValueError):
+                return default
+
+        if baseline_doc and baseline_doc.get("pdi") is not None:
+            pdi_before = float(baseline_doc.get("pdi"))
+        else:
+            pdi_before = _parse_float(request.form.get("baseline_pdi"), 15.0)
+
+        if baseline_doc and baseline_doc.get("icar_grade") is not None:
+            icar_before = int(baseline_doc.get("icar_grade"))
+        else:
+            icar_before = _parse_int(request.form.get("baseline_icar_grade"), 2)
+
+        etl_before = (
+            baseline_doc.get("etl_status")
+            if baseline_doc and baseline_doc.get("etl_status")
+            else (request.form.get("baseline_etl_status") or "BREACHED")
+        )
+        baseline_disease = (
+            baseline_doc.get("disease")
+            if baseline_doc and baseline_doc.get("disease")
+            else (request.form.get("baseline_disease") or "Previous Infection")
+        )
+
+        pdi_delta = round(pdi_before - pdi_after, 1)
+        recovery_pct = round((pdi_delta / pdi_before) * 100.0, 1) if pdi_before > 0 else 0.0
+
+        is_now_healthy = (
+            str(new_res.get("severity", "")).lower() == "healthy"
+            or "healthy" in str(new_res.get("disease", "")).lower()
+            or pdi_after <= 1.0
+        )
+
+        if is_now_healthy and pdi_before > 1.0:
+            rec_status = "RECOVERED"
+            headline = f"Leaf Recovered! PDI dropped {pdi_before:.1f}% → {pdi_after:.1f}% (-{pdi_delta:.1f}%)"
+            advice = (
+                "Foliage has cleared active lesions and returned to healthy threshold. "
+                "Stop curative chemical sprays and continue routine weekly scouting."
+            )
+        elif pdi_delta >= 1.0:
+            rec_status = "RECOVERING"
+            headline = f"Treatment Effective — PDI reduced {pdi_before:.1f}% → {pdi_after:.1f}% (-{pdi_delta:.1f}%)"
+            advice = (
+                f"Lesion area shrank by {recovery_pct:.1f}% relative to baseline (ICAR Grade {icar_before} → Grade {icar_after}). "
+                "Continue your current management schedule and re-check in 7 days."
+            )
+        elif pdi_delta <= -1.0:
+            rec_status = "SPREADING"
+            headline = f"Disease Spreading — PDI rose {pdi_before:.1f}% → {pdi_after:.1f}% (+{abs(pdi_delta):.1f}%)"
+            advice = (
+                "Necrotic lesions expanded despite prior intervention. "
+                "Switch to an alternate active fungicide/bactericide molecule, prune heavily infected leaves, and avoid overhead irrigation."
+            )
+        else:
+            rec_status = "STABLE"
+            headline = f"Condition Stable — PDI {pdi_before:.1f}% → {pdi_after:.1f}% (Δ {pdi_delta:+.1f}%)"
+            advice = (
+                "Infection spread appears halted with minimal lesion change. "
+                "Maintain preventive biocontrol / field aeration and monitor again in 5–7 days."
+            )
+
+        return jsonify({
+            "success": True,
+            "result": new_res,
+            "recovery": {
+                "status": rec_status,
+                "headline": headline,
+                "advice": advice,
+                "baseline_disease": baseline_disease,
+                "pdi_before": round(pdi_before, 1),
+                "pdi_after": round(pdi_after, 1),
+                "pdi_delta": pdi_delta,
+                "recovery_pct": recovery_pct,
+                "icar_before": icar_before,
+                "icar_after": icar_after,
+                "etl_before": etl_before,
+                "etl_after": etl_after
+            }
+        })
+    except Exception as err:
+        return jsonify({
+            "success": False,
+            "message": f"Recovery check failed: {err}"
+        }), 500
+
+
 # ============================================================
 # AGRO-CLIMATIC ZONE COORDINATE MAPPING
 # ============================================================

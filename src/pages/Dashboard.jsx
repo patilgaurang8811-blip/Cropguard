@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { API_BASE_URL } from "../config";
 import "./Dashboard.css";
 import PrescriptionModal from "../components/PrescriptionModal";
+import RecoveryCheckModal from "../components/RecoveryCheckModal";
 import { t, translateCrop, translateDisease } from "../translations";
 
 const CROP_THUMBS = {
@@ -60,6 +61,7 @@ function Dashboard() {
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [selectedRxItem, setSelectedRxItem] = useState(null);
+  const [recoveryTarget, setRecoveryTarget] = useState(null);
   const [climateStatus, setClimateStatus] = useState(null);
   const [compareIdxA, setCompareIdxA] = useState(1);
   const [compareIdxB, setCompareIdxB] = useState(0);
@@ -88,31 +90,31 @@ function Dashboard() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    async function fetchDashboardData() {
-      setLoading(true);
-      setError("");
-      try {
-        const emailParam = user?.email ? `?email=${encodeURIComponent(user.email)}` : "";
-        const res = await fetch(`${API_BASE_URL}/dashboard-stats${emailParam}`);
-        if (!res.ok) throw new Error("Server returned an error");
-        const data = await res.json();
-        if (data.success) {
-          setStats(data.stats);
-          setDetections(data.recent_detections || []);
-        } else {
-          setError(data.message || "Failed to load dashboard data");
-        }
-      } catch (err) {
-        console.error("Dashboard stats error:", err);
-        setError("Could not connect to the backend server.");
-      } finally {
-        setLoading(false);
+  const fetchDashboardData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const emailParam = user?.email ? `?email=${encodeURIComponent(user.email)}` : "";
+      const res = await fetch(`${API_BASE_URL}/dashboard-stats${emailParam}`);
+      if (!res.ok) throw new Error("Server returned an error");
+      const data = await res.json();
+      if (data.success) {
+        setStats(data.stats);
+        setDetections(data.recent_detections || []);
+      } else {
+        setError(data.message || "Failed to load dashboard data");
       }
+    } catch (err) {
+      console.error("Dashboard stats error:", err);
+      setError("Could not connect to the backend server.");
+    } finally {
+      setLoading(false);
     }
-
-    fetchDashboardData();
   }, [user?.email]);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
 
   return (
     <div className="dashboard">
@@ -548,6 +550,16 @@ function Dashboard() {
                     >
                       {t("dashBtnSlip", lang)}
                     </button>
+                    {!item.is_healthy && (
+                      <button
+                        type="button"
+                        className="dash-recovery-check-btn"
+                        onClick={() => setRecoveryTarget(item)}
+                        title="Upload a follow-up leaf photo to check recovery"
+                      >
+                        🔄 Recovery
+                      </button>
+                    )}
                   </span>
                 </div>
               ))}
@@ -562,6 +574,15 @@ function Dashboard() {
         onClose={() => setSelectedRxItem(null)}
         result={selectedRxItem}
         lang={lang}
+      />
+
+      {/* FOLLOW-UP RECOVERY CHECK MODAL */}
+      <RecoveryCheckModal
+        isOpen={!!recoveryTarget}
+        onClose={() => setRecoveryTarget(null)}
+        baseline={recoveryTarget}
+        userEmail={user?.email}
+        onSuccess={fetchDashboardData}
       />
     </div>
   );
