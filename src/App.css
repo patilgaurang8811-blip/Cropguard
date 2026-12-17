@@ -7204,3 +7204,113 @@ body.dark-command .live-weather-station-card input {
   color: #f8fafc !important;
   border-color: rgba(110, 231, 183, 0.3) !important;
 }
+
+/* =====================================================
+   DARK MODE FIX FOR WEATHER HERO, ETL, BULLETS & ADVISORY
+   ===================================================== */
+body.dark-command .weather-hero-pane,
+body.dark-command .dossier-bullet-list li,
+body.dark-command .dossier-live-weather-strip,
+body.dark-command .dossier-climate-summary,
+body.dark-command .risk-dossier-item,
+body.dark-command .result-disclaimer {
+  background: #1d3428 !important;
+  border-color: rgba(110, 231, 183, 0.28) !important;
+  color: #e6f0ea !important;
+}
+
+body.dark-command .region-pill-btn,
+body.dark-command .btn-toggle-weather-card {
+  background: #172a20 !important;
+  color: #e6f0ea !important;
+  border-color: rgba(110, 231, 183, 0.32) !important;
+}
+
+body.dark-command .region-pill-btn:hover,
+body.dark-command .btn-toggle-weather-card:hover {
+  background: #224031 !important;
+  color: #ffffff !important;
+  border-color: rgba(110, 231, 183, 0.55) !important;
+}
+
+body.dark-command .weather-location-chip strong,
+body.dark-command .live-strip-main strong,
+body.dark-command .risk-name,
+body.dark-command .risk-threat-text strong {
+  color: #f8fafc !important;
+}
+
+body.dark-command .live-strip-meta,
+body.dark-command .risk-threat-text,
+body.dark-command .risk-precautions-list li,
+body.dark-command .dossier-climate-summary,
+body.dark-command .result-disclaimer {
+  color: #d6e4dc !important;
+}
+
+body.dark-command .live-strip-badge {
+  background: #13281d !important;
+  color: #86efac !important;
+  border-color: rgba(74, 222, 128, 0.4) !important;
+}
+
+body.dark-command .risk-badge,
+body.dark-command .risk-badge.badge-low {
+  background: #13281d !important;
+  color: #86efac !important;
+  border: 1px solid rgba(74, 222, 128, 0.38) !important;
+}
+
+body.dark-command .risk-badge.badge-moderate {
+  background: #3b2f10 !important;
+  color: #fde68a !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+}
+
+body.dark-command .risk-badge.badge-high {
+  background: #3b181d !important;
+  color: #fecdd3 !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+}
+
+/* ETL Action Panel */
+body.dark-command .etl-decision-panel {
+  background: #1d3428 !important;
+  border-color: rgba(110, 231, 183, 0.32) !important;
+  color: #e6f0ea !important;
+}
+
+body.dark-command .etl-decision-panel.status-sub_etl {
+  background: #2b2412 !important;
+  border-color: rgba(251, 191, 36, 0.4) !important;
+}
+
+body.dark-command .etl-decision-panel.status-breached {
+  background: #33181c !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+}
+
+body.dark-command .etl-status-tag {
+  background: #3b2f10 !important;
+  color: #fde68a !important;
+  border: 1px solid rgba(251, 191, 36, 0.42) !important;
+}
+
+body.dark-command .etl-decision-panel.status-breached .etl-status-tag {
+  background: #4c1d24 !important;
+  color: #fecdd3 !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+}
+
+body.dark-command .etl-threshold-val,
+body.dark-command .etl-threshold-val strong {
+  color: #e2e8f0 !important;
+}
+
+body.dark-command .etl-action-title {
+  color: #f8fafc !important;
+}
+
+body.dark-command .etl-action-recommendation {
+  color: #e6f0ea !important;
+}
