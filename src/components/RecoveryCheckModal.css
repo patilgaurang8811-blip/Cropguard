@@ -309,3 +309,45 @@
   border-radius: 999px;
   transition: width 0.4s ease;
 }
+
+body.dark-command .rcm-modal {
+  background: #0f2017;
+  color: #e2e8f0;
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+body.dark-command .rcm-header {
+  border-bottom-color: rgba(74, 222, 128, 0.2);
+}
+
+body.dark-command .rcm-baseline-box,
+body.dark-command .rcm-metric-card,
+body.dark-command .rcm-advice-box {
+  background: #09150f;
+  border-color: rgba(74, 222, 128, 0.24);
+  color: #e2e8f0;
+}
+
+body.dark-command .rcm-baseline-metrics,
+body.dark-command .rcm-new-diag,
+body.dark-command .rcm-metric-card > span {
+  color: #cbd5e1;
+}
+
+body.dark-command .rcm-baseline-select-row select {
+  background: #0f2017;
+  color: #f8fafc;
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+body.dark-command .rcm-file-label {
+  background: #09150f;
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.45);
+}
+
+body.dark-command .rcm-tabs button {
+  background: #09150f;
+  color: #e2e8f0;
+  border-color: rgba(74, 222, 128, 0.25);
+}

@@ -38,10 +38,23 @@ function Dashboard() {
   const user = storedUser ? JSON.parse(storedUser) : null;
   const userName = user?.name || "Farmer";
 
-  // Multi-language state
+  // Multi-language & Dark Mode state (synced with Home)
   const [lang, setLang] = useState(() => {
     return localStorage.getItem("cropguard_lang") || "en";
   });
+  const [darkMode, setDarkMode] = useState(
+    () => localStorage.getItem("cropguard_theme") === "dark"
+  );
+
+  useEffect(() => {
+    if (darkMode) {
+      document.body.classList.add("dark-command");
+      localStorage.setItem("cropguard_theme", "dark");
+    } else {
+      document.body.classList.remove("dark-command");
+      localStorage.setItem("cropguard_theme", "light");
+    }
+  }, [darkMode]);
 
   function handleLanguageChange(newLang) {
     setLang(newLang);
@@ -139,6 +152,17 @@ function Dashboard() {
         </nav>
 
         <div className="dashboard-actions">
+          {/* Dark Mode Toggle */}
+          <button
+            type="button"
+            className={`dash-theme-btn ${darkMode ? "is-dark" : ""}`}
+            onClick={() => setDarkMode((d) => !d)}
+            title={darkMode ? "Switch to Daylight Mode" : "Switch to Dark Mode"}
+            aria-label="Toggle Dark Mode"
+          >
+            {darkMode ? "☀️" : "🌙"}
+          </button>
+
           {/* Language Selector */}
           <div className="language-selector">
             <span className="lang-icon">🌐</span>
