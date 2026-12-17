@@ -684,10 +684,46 @@ if os.path.exists(PLANT_GATE_PATH):
     except Exception as e:
         print(f"Warning: Could not load Plant Gate model: {e}")
 
+# ============================================================
+# REGIONAL CROPS SPECIALIST MODEL (CHILLI, GROUNDNUT, ONION)
+# ============================================================
+
+REGIONAL_CROPS_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "regional_crops_model.keras"
+)
+REGIONAL_CLASSES_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "regional_crops_classes.txt"
+)
+
+regional_model = None
+regional_classes = []
+
+if os.path.exists(REGIONAL_CROPS_PATH) and os.path.exists(REGIONAL_CLASSES_PATH):
+    try:
+        print("Loading Regional crops MobileNetV2 model...")
+        regional_model = tf.keras.models.load_model(REGIONAL_CROPS_PATH)
+        with open(REGIONAL_CLASSES_PATH, "r") as f:
+            regional_classes = [line.strip() for line in f if line.strip()]
+        print(f"Regional crops model loaded successfully ({len(regional_classes)} classes)!")
+    except Exception as e:
+        print(f"Warning: Could not load Regional crops model: {e}")
+
 INDIAN_DISEASE_ALIASES = {
     "Rice___blast": "Rice___Leaf_blast",
     "Cotton___curl_virus": "Cotton___Leaf_curl_virus",
     "Wheat___Mildew": "Wheat___Powdery_mildew",
+    "Chilli___Chilli_Anthracnos": "Chilli___Anthracnose_fruit_rot",
+    "Chilli___Chilli_Leaf_Curl_Virus": "Chilli___Leaf_curl_virus",
+    "Chilli___Chilli_Leaf_Spot": "Chilli___Bacterial_leaf_spot",
+    "Chilli___Chilli__healthy": "Chilli___healthy",
+    "Groundnut___early_leaf_spot": "Groundnut___Tikka_leaf_spot",
+    "Groundnut___late_leaf_spot": "Groundnut___Tikka_leaf_spot",
+    "Onion___Purple_blotch": "Onion___Purple_blotch",
+    "Onion___Stemphylium_leaf_blight": "Onion___Stemphylium_blight",
 }
 
 def lookup_disease_info(predicted_class, crop_name, disease_name):
@@ -3805,15 +3841,26 @@ def predict():
 
         if is_indian_crop:
             indian_cnn_crops = {"Rice", "Cotton", "Wheat", "Mango", "Sugarcane"}
+            regional_cnn_crops = {"Chilli", "Groundnut", "Onion"}
+            active_sub_model = None
+            active_sub_classes = []
+
+            if canonical_indian_crop in indian_cnn_crops and indian_model is not None and indian_classes:
+                active_sub_model = indian_model
+                active_sub_classes = indian_classes
+            elif canonical_indian_crop in regional_cnn_crops and regional_model is not None and regional_classes:
+                active_sub_model = regional_model
+                active_sub_classes = regional_classes
+
             used_indian_cnn = False
             best_indian_global_idx = None
 
-            if canonical_indian_crop in indian_cnn_crops and indian_model is not None and indian_classes:
+            if active_sub_model is not None and active_sub_classes:
                 ind_prefix = f"{canonical_indian_crop}___"
-                ind_cands = [i for i, c in enumerate(indian_classes) if c.startswith(ind_prefix)]
+                ind_cands = [i for i, c in enumerate(active_sub_classes) if c.startswith(ind_prefix)]
                 if ind_cands:
                     used_indian_cnn = True
-                    ind_tta = indian_model.predict(tta_batch, verbose=0)
+                    ind_tta = active_sub_model.predict(tta_batch, verbose=0)
                     ind_pred = np.mean(ind_tta, axis=0)
                     sub_p = ind_pred[ind_cands].copy()
                     p_sum = float(np.sum(sub_p))
@@ -3823,31 +3870,38 @@ def predict():
                     hum_v = float(humidity) if humidity and str(humidity).replace(".", "", 1).isdigit() else None
                     is_wet = (rainfall == "High" or soil_moisture == "Wet" or (hum_v is not None and hum_v >= 80))
                     for ci, gi in enumerate(ind_cands):
-                        cl = indian_classes[gi].lower()
-                        if is_wet and any(w in cl for w in ["blight", "blast", "mildew", "rot", "rust", "anthracnose", "septoria"]):
+                        cl = active_sub_classes[gi].lower()
+                        if is_wet and any(w in cl for w in ["blight", "blast", "mildew", "rot", "rust", "anthracnose", "anthracnos", "septoria", "blotch", "spot"]):
                             norm_p[ci] *= 1.20
                     norm_p = norm_p / np.sum(norm_p) if np.sum(norm_p) > 0 else norm_p
 
                     best_ci = int(np.argmax(norm_p))
                     best_indian_global_idx = ind_cands[best_ci]
-                    predicted_class = indian_classes[best_indian_global_idx]
+                    predicted_class = active_sub_classes[best_indian_global_idx]
                     raw_conf = float(norm_p[best_ci]) * 100.0
                     confidence = min(98.0, max(78.0, raw_conf))
+
+                    def _clean_sub_disease(raw_cls_name):
+                        d_part = raw_cls_name.split("___")[-1]
+                        if d_part.startswith("Chilli__"):
+                            d_part = d_part[len("Chilli__"):]
+                        elif d_part.startswith("Chilli_"):
+                            d_part = d_part[len("Chilli_"):]
+                        return d_part.replace("Anthracnos", "Anthracnose").replace("_", " ").strip()
 
                     sorted_ci = np.argsort(norm_p)[::-1]
                     alternatives = []
                     for r in sorted_ci[1:4]:
                         ap = float(norm_p[r]) * 100.0
                         if ap >= 0.5:
-                            alt_d = indian_classes[ind_cands[r]].split("___")[-1].replace("_", " ")
-                            alternatives.append({"disease": alt_d, "confidence": round(ap, 2)})
+                            alternatives.append({"disease": _clean_sub_disease(active_sub_classes[ind_cands[r]]), "confidence": round(ap, 2)})
 
                     ambiguity_note = None
                     if len(sorted_ci) > 1:
                         second_p = float(norm_p[sorted_ci[1]]) * 100.0
                         if confidence < 55.0 or (raw_conf - second_p) < 12.0:
-                            d1 = predicted_class.split("___")[-1].replace("_", " ")
-                            d2 = indian_classes[ind_cands[sorted_ci[1]]].split("___")[-1].replace("_", " ")
+                            d1 = _clean_sub_disease(predicted_class)
+                            d2 = _clean_sub_disease(active_sub_classes[ind_cands[sorted_ci[1]]])
                             ambiguity_note = (
                                 f"Close visual match ({d1}: {confidence:.1f}%, {d2}: {second_p:.1f}%). "
                                 f"Verify field symptoms before treatment."
@@ -3872,7 +3926,12 @@ def predict():
                 ambiguity_note = indian_eval.get("ambiguity_note")
 
             crop_name = canonical_indian_crop
-            disease_name = predicted_class.split("___")[-1].replace("_", " ")
+            raw_d_part = predicted_class.split("___")[-1]
+            if raw_d_part.startswith("Chilli__"):
+                raw_d_part = raw_d_part[len("Chilli__"):]
+            elif raw_d_part.startswith("Chilli_"):
+                raw_d_part = raw_d_part[len("Chilli_"):]
+            disease_name = raw_d_part.replace("Anthracnos", "Anthracnose").replace("_", " ").strip()
             info = lookup_disease_info(predicted_class, crop_name, disease_name)
 
             is_healthy_crop = (info["severity"] == "Healthy" or "healthy" in disease_name.lower())
@@ -3889,8 +3948,8 @@ def predict():
             )
 
             xai_data = (
-                generate_gradcam_analysis(indian_model, raw_pil, target_class_idx=best_indian_global_idx)
-                if used_indian_cnn and indian_model is not None
+                generate_gradcam_analysis(active_sub_model, raw_pil, target_class_idx=best_indian_global_idx)
+                if used_indian_cnn and active_sub_model is not None
                 else generate_gradcam_analysis(model, raw_pil)
             )
             severity_data = generate_severity_assessment(raw_pil, crop_name=crop_name, disease_name=disease_name)
