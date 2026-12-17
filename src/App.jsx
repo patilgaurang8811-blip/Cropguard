@@ -128,6 +128,7 @@ const [imagePreview, setImagePreview] = useState(null);
 const [loading, setLoading] = useState(false);
 const [result, setResult] = useState(null);
 const [error, setError] = useState("");
+const [nonPlantWarning, setNonPlantWarning] = useState("");
 const [isPrescriptionOpen, setIsPrescriptionOpen] = useState(false);
 const [viewMode, setViewMode] = useState("scan"); // "scan" | "report"
 const [showOcrScanner, setShowOcrScanner] = useState(false);
@@ -263,6 +264,7 @@ useEffect(() => {
     }
 
     setError("");
+    setNonPlantWarning("");
     setResult(null);
     setSelectedFile(file);
 
@@ -300,6 +302,7 @@ useEffect(() => {
     setResult(null);
     setViewMode("scan");
     setError("");
+    setNonPlantWarning("");
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -314,6 +317,7 @@ useEffect(() => {
     try {
       setLoading(true);
       setError("");
+    setNonPlantWarning("");
       setResult(null);
       setViewMode("scan");
 
@@ -969,6 +973,7 @@ useEffect(() => {
     }
 
     setError("");
+    setNonPlantWarning("");
     setLoading(true);
     setResult(null);
 
@@ -1042,6 +1047,7 @@ useEffect(() => {
 
   setLoading(true);
   setError("");
+  setNonPlantWarning("");
   setResult(null);
 
   try {
@@ -1081,11 +1087,20 @@ useEffect(() => {
       body: formData
     });
 
-    if (!response.ok) {
-      throw new Error("Backend server error");
+    const data = await response.json().catch(() => ({}));
+
+    if (data?.non_plant || response.status === 422) {
+      setResult(null);
+      setNonPlantWarning(
+        data?.message ||
+          "This image doesn't appear to show a plant or crop. Please upload a clear photo of a plant leaf or affected crop."
+      );
+      return;
     }
 
-    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data?.message || "Backend server error");
+    }
 
     setResult(data.result);
     setViewMode("report");
@@ -2943,6 +2958,26 @@ useEffect(() => {
                 <div className="loading-bar">
                   <div></div>
                 </div>
+              </div>
+            )}
+
+            {nonPlantWarning && (
+              <div className="non-plant-warning-card" role="alert">
+                <div className="non-plant-icon">🚫🌿</div>
+                <div className="non-plant-copy">
+                  <strong>No Plant or Crop Detected</strong>
+                  <p>{nonPlantWarning}</p>
+                </div>
+                <button
+                  type="button"
+                  className="non-plant-retry-btn"
+                  onClick={() => {
+                    removeImage();
+                    setTimeout(() => fileInputRef.current?.click(), 50);
+                  }}
+                >
+                  📤 Upload Another Image
+                </button>
               </div>
             )}
 

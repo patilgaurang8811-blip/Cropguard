@@ -61,6 +61,7 @@ export default function OcrScanner({ onClose, onDiseaseDetected, defaultMode = "
   const [isDetectingDisease, setIsDetectingDisease] = useState(false);
   const [diseaseResult, setDiseaseResult] = useState(null);
   const [diseaseError, setDiseaseError] = useState("");
+  const [nonPlantWarning, setNonPlantWarning] = useState("");
   const [diseaseViewOverlay, setDiseaseViewOverlay] = useState("original"); // "original" | "xai" | "lesion"
 
   // Stop any active MediaStream tracks cleanly
@@ -228,6 +229,7 @@ export default function OcrScanner({ onClose, onDiseaseDetected, defaultMode = "
     async (imageDataUrl, fileName = "camera-leaf.jpg", cropOverride = null) => {
       setIsDetectingDisease(true);
       setDiseaseError("");
+      setNonPlantWarning("");
       setDiseaseResult(null);
       setDiseaseViewOverlay("original");
 
@@ -260,11 +262,21 @@ export default function OcrScanner({ onClose, onDiseaseDetected, defaultMode = "
           body: formData
         });
 
-        if (!response.ok) {
-          throw new Error(`Server returned status ${response.status}`);
+        const data = await response.json().catch(() => ({}));
+
+        if (data?.non_plant || response.status === 422) {
+          setDiseaseResult(null);
+          setNonPlantWarning(
+            data?.message ||
+              "This image doesn't appear to show a plant or crop. Please upload a clear photo of a plant leaf or affected crop."
+          );
+          return;
         }
 
-        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data?.message || `Server returned status ${response.status}`);
+        }
+
         if (!data.success || !data.result) {
           throw new Error(data.message || "Could not classify the crop image.");
         }
@@ -647,6 +659,23 @@ export default function OcrScanner({ onClose, onDiseaseDetected, defaultMode = "
                 <div className="ocr-progress-track">
                   <div className="ocr-progress-fill indeterminate" />
                 </div>
+              </div>
+            )}
+
+            {nonPlantWarning && (
+              <div className="ocr-alert ocr-alert-warning" role="alert" style={{ flexWrap: "wrap", gap: "10px" }}>
+                <span>🚫🌿</span>
+                <span style={{ flex: 1 }}>
+                  <strong>No Plant or Crop Detected:</strong> {nonPlantWarning}
+                </span>
+                <button
+                  type="button"
+                  className="ocr-btn ocr-btn-secondary"
+                  onClick={handleRetake}
+                  style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+                >
+                  🔄 Retake / Upload Leaf
+                </button>
               </div>
             )}
 

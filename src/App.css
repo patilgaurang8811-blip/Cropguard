@@ -6513,3 +6513,55 @@ body.dark-command .nav-links {
     color: #e2e8f0;
   }
 }
+
+.non-plant-warning-card {
+  margin-top: 16px;
+  background: #fffbeb;
+  border: 1.5px solid #f59e0b;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  color: #78350f;
+}
+
+.non-plant-icon {
+  font-size: 1.6rem;
+  flex-shrink: 0;
+}
+
+.non-plant-copy {
+  flex: 1;
+  min-width: 210px;
+}
+
+.non-plant-copy strong {
+  display: block;
+  font-size: 0.98rem;
+  margin-bottom: 3px;
+  color: #92400e;
+}
+
+.non-plant-copy p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.non-plant-retry-btn {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: none;
+  background: #d97706;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.non-plant-retry-btn:hover {
+  background: #b45309;
+}

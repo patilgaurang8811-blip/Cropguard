@@ -2245,6 +2245,55 @@ def login():
 # INDIAN AGRICULTURAL PATHOLOGY VISION & PRIOR ENGINE
 # ============================================================
 
+def validate_plant_image(raw_pil):
+    """
+    Pre-filters uploaded images before disease classification to reject
+    non-plant images (faces, indoor scenes, documents, everyday objects).
+    Returns (is_plant: bool, metrics: dict, reject_message: str | None)
+    """
+    img = raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR)
+    arr = np.array(img, dtype=np.float32)
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    total_px = float(arr.shape[0] * arr.shape[1])
+    brightness = (r + g + b) / 3.0
+    exg = 2.0 * g - r - b
+
+    # Botanical green & olive/chlorotic leaf lamina pixels
+    green_core = (g > r * 1.01) & (g > b * 1.02) & (exg > 4.0)
+    olive_chlorotic = (
+        (g >= r * 0.90) & (g > b * 1.12) & (exg > -12.0)
+        & (brightness > 25.0) & (brightness < 235.0)
+    )
+    foliage_pct = float(np.sum(green_core | olive_chlorotic)) / total_px * 100.0
+
+    # Human skin-tone / portrait detection
+    max_c = np.maximum(np.maximum(r, g), b)
+    min_c = np.minimum(np.minimum(r, g), b)
+    skin_mask = (
+        (r > 95.0) & (g > 40.0) & (b > 20.0)
+        & ((max_c - min_c) > 15.0)
+        & (np.abs(r - g) > 15.0)
+        & (r > g) & (r > b)
+    )
+    skin_pct = float(np.sum(skin_mask)) / total_px * 100.0
+
+    metrics = {
+        "foliage_pct": round(foliage_pct, 2),
+        "skin_pct": round(skin_pct, 2),
+    }
+    msg = (
+        "This image doesn't appear to show a plant or crop. "
+        "Please upload a clear photo of a plant leaf or affected crop."
+    )
+
+    if skin_pct > 25.0 and foliage_pct < 8.0:
+        return False, metrics, msg
+    if foliage_pct < 3.0:
+        return False, metrics, msg
+
+    return True, metrics, None
+
+
 def extract_foliar_pathology_features(raw_pil):
     """
     Extracts morphological, chromatic, and topological foliar pathology features
@@ -3659,6 +3708,19 @@ def predict():
         # 3. Center-crop zoom (80% box focusing on lesion details)
         # 4. Contrast-enhanced view (1.15x clarifying lesion margins)
         raw_pil = Image.open(temp_path).convert("RGB")
+
+        # ----------------------------------------------------
+        # STAGE 0: PLANT / CROP RELEVANCE PRE-FILTER
+        # ----------------------------------------------------
+        is_plant_img, plant_metrics, non_plant_msg = validate_plant_image(raw_pil)
+        if not is_plant_img:
+            return jsonify({
+                "success": False,
+                "non_plant": True,
+                "metrics": plant_metrics,
+                "message": non_plant_msg
+            }), 422
+
         v1_pil = load_img(
             temp_path,
             target_size=(128, 128),
@@ -3683,6 +3745,22 @@ def predict():
         # Base model inference across all 4 views (averaged)
         tta_preds = model.predict(tta_batch, verbose=0)
         prediction = np.mean(tta_preds, axis=0)
+
+        # OOD guard for green-tinted non-plant scenes (e.g., green shirt portrait / green wall)
+        raw_max_prob = float(np.max(prediction))
+        if (
+            (plant_metrics["skin_pct"] > 28.0 and raw_max_prob < 0.55)
+            or (plant_metrics["foliage_pct"] < 10.0 and raw_max_prob < 0.30)
+        ):
+            return jsonify({
+                "success": False,
+                "non_plant": True,
+                "metrics": {**plant_metrics, "raw_max_prob": round(raw_max_prob, 3)},
+                "message": (
+                    "This image doesn't appear to show a plant or crop. "
+                    "Please upload a clear photo of a plant leaf or affected crop."
+                )
+            }), 422
 
 
         # ----------------------------------------------------
