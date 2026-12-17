@@ -7142,3 +7142,65 @@ body.dark-command .about p,
 body.dark-command .conditions-heading p {
   color: #d6e4dc !important;
 }
+
+/* =====================================================
+   DARK MODE FIX FOR SPRAY SCHEDULE, LOADING CARD & WEATHER PANES
+   ===================================================== */
+body.dark-command .treatment-phase-card,
+body.dark-command .phase-timing-row,
+body.dark-command .scan-loading-card,
+body.dark-command .weather-risk-box,
+body.dark-command .weather-forecast-block,
+body.dark-command .forecast-day-card,
+body.dark-command .metric-chip,
+body.dark-command .weather-current-card,
+body.dark-command .weather-primary-card,
+body.dark-command .weather-main-pane,
+body.dark-command .live-weather-station-card .weather-card-grid > div {
+  background: #1d3428 !important;
+  border-color: rgba(110, 231, 183, 0.28) !important;
+  color: #e6f0ea !important;
+}
+
+body.dark-command .phase-molecule-name,
+body.dark-command .timing-text,
+body.dark-command .scan-loading-card h3,
+body.dark-command .risk-headline,
+body.dark-command .temp-degrees,
+body.dark-command .chip-val,
+body.dark-command .fc-day-name,
+body.dark-command .fc-temps,
+body.dark-command .dossier-bullet-list li {
+  color: #f8fafc !important;
+}
+
+body.dark-command .scan-loading-card p,
+body.dark-command .risk-advisory-text,
+body.dark-command .risk-tag-sub,
+body.dark-command .condition-caption,
+body.dark-command .feels-like-text,
+body.dark-command .chip-label,
+body.dark-command .fc-rain,
+body.dark-command .forecast-title-label,
+body.dark-command .loc-coords,
+body.dark-command .card-sub-label {
+  color: #d6e4dc !important;
+}
+
+body.dark-command .phase-step-badge {
+  background: #13281d !important;
+  color: #86efac !important;
+  border: 1px solid rgba(74, 222, 128, 0.35) !important;
+}
+
+body.dark-command .phase-dosage-badge {
+  background: #3b2f10 !important;
+  color: #fde68a !important;
+  border: 1px solid rgba(251, 191, 36, 0.4) !important;
+}
+
+body.dark-command .live-weather-station-card input {
+  background: #172a20 !important;
+  color: #f8fafc !important;
+  border-color: rgba(110, 231, 183, 0.3) !important;
+}
