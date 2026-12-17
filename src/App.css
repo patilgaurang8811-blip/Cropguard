@@ -6565,3 +6565,226 @@ body.dark-command .nav-links {
 .non-plant-retry-btn:hover {
   background: #b45309;
 }
+
+/* =====================================================
+   UI CLEANUP: DROPDOWN MENU, HERO CARD & OUTDOOR READABILITY
+   ===================================================== */
+
+.app {
+  padding-bottom: 84px;
+}
+
+.nav-menu-wrap {
+  position: relative;
+}
+
+.nav-menu-toggle {
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid #cfe3d5;
+  background: #f4faf5;
+  color: #16301e;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nav-menu-toggle:hover {
+  background: #e6f4ea;
+}
+
+.nav-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 230px;
+  background: #ffffff;
+  border: 1px solid #d5e6da;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(20, 40, 28, 0.14);
+  padding: 6px;
+  z-index: 9600;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: left;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.nav-dropdown-item:hover {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.nav-dropdown-item.danger {
+  color: #b91c1c;
+}
+
+.nav-dropdown-item.danger:hover {
+  background: #fef2f2;
+}
+
+.nav-dropdown-divider {
+  height: 1px;
+  background: #e5efe8;
+  margin: 4px 6px;
+}
+
+.nav-dropdown-lang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+/* Simple, Non-Overlapping Hero Preview Card */
+.hero-simple-card {
+  background: #ffffff;
+  border: 1px solid #d5e6da;
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 10px 26px rgba(20, 45, 28, 0.08);
+  max-width: 390px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hero-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #15803d;
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.hero-conf-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1e3a2f;
+  background: #f1f5f9;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.hero-leaf-frame {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #e2ece5;
+  aspect-ratio: 16 / 10;
+}
+
+.hero-leaf-frame .scanner-leaf-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-card-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.hero-card-meta strong {
+  display: block;
+  font-size: 14px;
+  color: #14231a;
+}
+
+.hero-card-meta span {
+  display: block;
+  font-size: 12px;
+  color: #47554d;
+}
+
+.hero-ready-tag {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #15803d !important;
+  background: #dcfce7;
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+
+/* Darker, outdoor-readable helper text */
+.hero-description,
+.hero-trust span,
+.stat-item p,
+.upload-box p,
+.file-info,
+.leaf-guide-tip,
+.quick-samples-header small {
+  color: #47554d;
+}
+
+body.dark-command .nav-menu-toggle {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f1f5f9;
+}
+
+body.dark-command .nav-dropdown-menu {
+  background: #13221a;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body.dark-command .nav-dropdown-item,
+body.dark-command .nav-dropdown-lang {
+  color: #e2e8f0;
+}
+
+body.dark-command .nav-dropdown-item:hover {
+  background: rgba(34, 197, 94, 0.14);
+  color: #86efac;
+}
+
+body.dark-command .hero-simple-card {
+  background: #13221a;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body.dark-command .hero-card-meta strong {
+  color: #f1f5f9;
+}
+
+body.dark-command .hero-card-meta span {
+  color: #cbd5e1;
+}

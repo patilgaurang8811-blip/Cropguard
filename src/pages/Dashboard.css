@@ -1486,3 +1486,13 @@
 .dash-compare-upload-btn:hover {
   filter: brightness(1.06);
 }
+
+.dashboard-main {
+  padding-bottom: 84px;
+}
+
+.welcome-section p,
+.section-title p,
+.dashboard-card p {
+  color: #47554d !important;
+}

@@ -133,9 +133,10 @@ export default function AskCropGuardBubble({ result, rx, weatherData }) {
         className="ask-cg-fab"
         onClick={() => setIsOpen((o) => !o)}
         title="Ask CropGuard AI Assistant"
+        aria-label="Ask CropGuard AI Assistant"
       >
         <span>🤖</span>
-        <span>Ask CropGuard</span>
+        <span className="ask-cg-fab-label">Ask CropGuard</span>
       </button>
     </div>
   );

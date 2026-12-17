@@ -23,12 +23,12 @@ export const translations = {
     heroDesc: "CropGuard uses artificial intelligence and image analysis to identify crop diseases and provide useful protection recommendations.",
     heroBtnAnalyze: "🔍 Analyze Your Crop",
     heroBtnHow: "Learn How It Works →",
-    heroTrustAi: "AI Powered",
-    heroTrustAiSub: "Real-World Models",
-    heroTrustFast: "Fast Analysis",
-    heroTrustFastSub: "Instant Results",
-    heroTrustSmart: "Smart Advice",
-    heroTrustSmartSub: "Treatment Plans",
+    heroTrustAi: "19 Crops • 84 Diseases",
+    heroTrustAiSub: "MobileNetV2 + Field Rules",
+    heroTrustFast: "Grad-CAM + Severity PDI",
+    heroTrustFastSub: "Visual Heatmaps & ICAR Grade",
+    heroTrustSmart: "ICAR & Spray Guidance",
+    heroTrustSmartSub: "ETL Thresholds & Climate Alerts",
 
     // Hero Visual
     aiReady: "AI READY",
@@ -38,12 +38,12 @@ export const translations = {
     floatingImageBased: "Image Based",
 
     // Stats
-    stat1Title: "AI Powered",
-    stat1Desc: "Intelligent image analysis",
-    stat2Title: "Fast Detection",
-    stat2Desc: "Instant disease detection",
-    stat3Title: "Crop Care",
-    stat3Desc: "Actionable protection advice",
+    stat1Title: "19 Crops • 84 Diseases",
+    stat1Desc: "CNN leaf diagnosis + non-plant filter",
+    stat2Title: "Grad-CAM & PDI %",
+    stat2Desc: "Exact lesion area & ICAR grade",
+    stat3Title: "Practical Field Advice",
+    stat3Desc: "ETL spray thresholds & recovery check",
 
     // How It Works
     howTag: "HOW IT WORKS",

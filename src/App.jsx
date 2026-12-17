@@ -132,6 +132,8 @@ const [nonPlantWarning, setNonPlantWarning] = useState("");
 const [isPrescriptionOpen, setIsPrescriptionOpen] = useState(false);
 const [viewMode, setViewMode] = useState("scan"); // "scan" | "report"
 const [showOcrScanner, setShowOcrScanner] = useState(false);
+const [isNavMenuOpen, setIsNavMenuOpen] = useState(false);
+const [loadingStage, setLoadingStage] = useState("");
 
 // Live Climate-Shift Notification Center
 const [isClimateAlertOpen, setIsClimateAlertOpen] = useState(false);
@@ -1046,9 +1048,14 @@ useEffect(() => {
   }
 
   setLoading(true);
+  setLoadingStage("Checking for plant...");
   setError("");
   setNonPlantWarning("");
   setResult(null);
+
+  const stageTimer = setTimeout(() => {
+    setLoadingStage("Analyzing leaf...");
+  }, 550);
 
   try {
 
@@ -1117,9 +1124,9 @@ useEffect(() => {
     );
 
   } finally {
-
+    clearTimeout(stageTimer);
     setLoading(false);
-
+    setLoadingStage("");
   }
 }
 
@@ -1193,29 +1200,9 @@ useEffect(() => {
           <a href="#home" onClick={() => setShowOcrScanner(false)}>{t("navHome", lang)}</a>
           <a href="#detect" onClick={() => setShowOcrScanner(false)}>{t("navDetect", lang)}</a>
           <a href="#how" onClick={() => setShowOcrScanner(false)}>{t("navHow", lang)}</a>
-          <a href="#about" onClick={() => setShowOcrScanner(false)}>{t("navAbout", lang)}</a>
-          <button
-            type="button"
-            className={`nav-ocr-btn ${showOcrScanner ? "active" : ""}`}
-            onClick={() => setShowOcrScanner((prev) => !prev)}
-            title="Open Live Camera Disease AI & OCR Scanner"
-          >
-            📷 Camera AI
-          </button>
         </div>
 
         <div className="nav-actions">
-
-          {/* Dark Field Command Theme Toggle */}
-          <button
-            type="button"
-            className={`nav-theme-btn ${darkMode ? "is-dark" : ""}`}
-            onClick={() => setDarkMode((d) => !d)}
-            title={darkMode ? "Switch to Daylight Mode" : "Switch to Dark Field Command Mode"}
-            aria-label="Toggle Theme"
-          >
-            {darkMode ? "☀️" : "🌙"}
-          </button>
 
           {/* Climate Alert Notification Bell */}
           <button
@@ -1238,64 +1225,109 @@ useEffect(() => {
             )}
           </button>
 
-          {/* Language Switcher */}
-          <div className="language-selector">
-            <span className="lang-icon">🌐</span>
-            <select
-              value={lang}
-              onChange={(e) => handleLanguageChange(e.target.value)}
-              className="lang-select"
-              aria-label={t("navSelectLang", lang)}
-              title={t("navSelectLang", lang)}
-            >
-              <option value="en">English</option>
-              <option value="hi">हिन्दी (Hindi)</option>
-              <option value="mr">मराठी (Marathi)</option>
-            </select>
-          </div>
-
           {isLoggedIn ? (
-            <>
-              <button
-                className="login-nav-button"
-                onClick={() => {
-                  window.location.href = "/dashboard";
-                }}
-              >
-                {t("navDashboard", lang)}
-              </button>
-
-              <button
-                className="signup-nav-button"
-                onClick={() => {
-                  localStorage.removeItem("cropguardUser");
-                  window.location.href = "/";
-                }}
-              >
-                {t("navLogout", lang)}
-              </button>
-            </>
+            <button
+              className="login-nav-button"
+              onClick={() => {
+                window.location.href = "/dashboard";
+              }}
+            >
+              {t("navDashboard", lang)}
+            </button>
           ) : (
-            <>
-              <button
-                className="login-nav-button"
-                onClick={() => {
-                  window.location.href = "/login";
-                }}
-              >
-                {t("navLogin", lang)}
-              </button>
-
-              <button
-                className="signup-nav-button"
-                onClick={() => {
-                  window.location.href = "/register";
-                }}
-              >
-                {t("navSignup", lang)}
-              </button>
-            </>
+            <button
+              className="login-nav-button"
+              onClick={() => {
+                window.location.href = "/login";
+              }}
+            >
+              {t("navLogin", lang)}
+            </button>
           )}
+
+          <div className="nav-menu-wrap">
+            <button
+              type="button"
+              className="nav-menu-toggle"
+              onClick={() => setIsNavMenuOpen((v) => !v)}
+              aria-expanded={isNavMenuOpen}
+              aria-label="More navigation options"
+            >
+              ☰ Menu ▾
+            </button>
+
+            {isNavMenuOpen && (
+              <div className="nav-dropdown-menu" role="menu">
+                <button
+                  type="button"
+                  className="nav-dropdown-item"
+                  onClick={() => {
+                    setShowOcrScanner((prev) => !prev);
+                    setIsNavMenuOpen(false);
+                  }}
+                >
+                  📷 {showOcrScanner ? "Back to Home" : "Camera AI & OCR"}
+                </button>
+                <a
+                  href="#about"
+                  className="nav-dropdown-item"
+                  onClick={() => {
+                    setShowOcrScanner(false);
+                    setIsNavMenuOpen(false);
+                  }}
+                >
+                  ℹ️ {t("navAbout", lang)}
+                </a>
+                <div className="nav-dropdown-divider" />
+                <div className="nav-dropdown-lang">
+                  <span>🌐 Language</span>
+                  <select
+                    value={lang}
+                    onChange={(e) => handleLanguageChange(e.target.value)}
+                    className="lang-select"
+                    aria-label={t("navSelectLang", lang)}
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी (Hindi)</option>
+                    <option value="mr">मराठी (Marathi)</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  className="nav-dropdown-item"
+                  onClick={() => {
+                    setDarkMode((d) => !d);
+                    setIsNavMenuOpen(false);
+                  }}
+                >
+                  {darkMode ? "☀️ Daylight Mode" : "🌙 Dark Mode"}
+                </button>
+                <div className="nav-dropdown-divider" />
+                {isLoggedIn ? (
+                  <button
+                    type="button"
+                    className="nav-dropdown-item danger"
+                    onClick={() => {
+                      localStorage.removeItem("cropguardUser");
+                      window.location.href = "/";
+                    }}
+                  >
+                    🚪 {t("navLogout", lang)}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="nav-dropdown-item"
+                    onClick={() => {
+                      window.location.href = "/register";
+                    }}
+                  >
+                    ✨ {t("navSignup", lang)}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
         </div>
 
@@ -1391,57 +1423,30 @@ useEffect(() => {
 
           <div className="glow"></div>
 
-          <div className="plant-card hero-scanner-card">
-            {/* Real leaf image with AI HUD scanner */}
-            <div className="scanner-image-wrapper">
+          <div className="plant-card hero-scanner-card hero-simple-card">
+            <div className="hero-card-top">
+              <span className="ai-status-pill">
+                <span className="status-dot"></span>
+                Leaf Pathology Scanner
+              </span>
+              <span className="hero-conf-pill">95.4% Val Acc</span>
+            </div>
+
+            <div className="hero-leaf-frame">
               <img
                 src="/images/hero-scanner-leaf.jpg"
-                alt="AI Foliar Scan"
+                alt="Tomato Leaf Sample"
                 className="scanner-leaf-img"
               />
-
-              {/* Laser Scan Sweep */}
-              <div className="scan-line"></div>
-
-              {/* HUD Targeting Reticle & Bounding Box */}
-              <div className="scanner-hud-overlay">
-                <div className="hud-corner top-left"></div>
-                <div className="hud-corner top-right"></div>
-                <div className="hud-corner bottom-left"></div>
-                <div className="hud-corner bottom-right"></div>
-                <div className="hud-target-label">
-                  <span className="target-pulse-dot"></span>
-                  {t("heroScanTarget", lang)}
-                </div>
-              </div>
-
-              {/* Specimen Tag */}
-              <div className="scanner-specimen-badge">
-                🌿 {t("heroScanSpecimen", lang)}
-              </div>
             </div>
 
-            <div className="ai-status">
-              <span className="status-dot"></span>
-              {t("heroScanActive", lang)}
-            </div>
-
-            <div className="floating-card disease-floating">
-              <div className="floating-icon">🔬</div>
+            <div className="hero-card-meta">
               <div>
-                <small>{t("heroScanConfidence", lang)}</small>
-                <strong>{t("floatingReady", lang)}</strong>
+                <strong>Solanum lycopersicum</strong>
+                <span>Tomato Foliage • Early Blight Check</span>
               </div>
+              <span className="hero-ready-tag">Ready to Scan</span>
             </div>
-
-            <div className="floating-card accuracy-floating">
-              <div className="floating-icon">🎯</div>
-              <div>
-                <small>{t("floatingAnalysis", lang)}</small>
-                <strong>{t("floatingImageBased", lang)}</strong>
-              </div>
-            </div>
-
           </div>
 
         </div>
@@ -2928,8 +2933,8 @@ useEffect(() => {
                   >
 
                     {loading
-                      ? t("btnAnalyzing", lang)
-                      : t("btnAnalyze", lang)}
+                    ? `⏳ ${loadingStage || "Analyzing leaf..."}`
+                    : t("btnAnalyze", lang)}
 
                   </button>
 
@@ -2976,7 +2981,7 @@ useEffect(() => {
                     setTimeout(() => fileInputRef.current?.click(), 50);
                   }}
                 >
-                  📤 Upload Another Image
+                  📤 Try Another Photo
                 </button>
               </div>
             )}

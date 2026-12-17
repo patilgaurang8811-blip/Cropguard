@@ -135,7 +135,6 @@ function Dashboard() {
         <nav className="dash-nav-links">
           <a href="/#home">{t("navHome", lang)}</a>
           <a href="/#detect">{t("navDetect", lang)}</a>
-          <a href="/ocr" className="dash-nav-pill">📷 Camera AI</a>
           <a href="/dashboard" className="dash-nav-active">📊 {t("navDashboard", lang)}</a>
         </nav>
 
