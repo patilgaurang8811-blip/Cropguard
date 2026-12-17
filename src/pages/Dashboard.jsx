@@ -199,110 +199,209 @@ function Dashboard() {
 
       {/* MAIN CONTENT */}
       <main className="dashboard-main">
-        <div className="welcome-section">
-          <div>
-            <p className="small-title">{t("dashSmallTitle", lang)}</p>
+        {(() => {
+          const total = Math.max(1, stats.total_scans);
+          const healthyPct = stats.total_scans > 0 ? Math.round((stats.healthy_crops / total) * 100) : 0;
+          const diseasePct = stats.total_scans > 0 ? Math.round((stats.diseases_found / total) * 100) : 0;
+          const latestDateLabel = detections[0]?.detected_at
+            ? detections[0].detected_at.split(",")[0]
+            : "No scans yet";
+          const todayFormatted = new Date().toLocaleDateString(
+            lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN",
+            { weekday: "long", day: "numeric", month: "short", year: "numeric" }
+          );
+          const latestInfected = detections.find((d) => !d.is_healthy) || detections[0] || null;
 
-            <h1>
-              {t("dashWelcome", lang)}, {userName}! 👋
-            </h1>
+          return (
+            <>
+              <div className="welcome-section">
+                <div className="welcome-copy">
+                  <div className="welcome-meta-row">
+                    <span className="small-title">{t("dashSmallTitle", lang)}</span>
+                    <span className="welcome-date-pill">📅 {todayFormatted}</span>
+                  </div>
 
-            <p>{t("dashSubtitle", lang)}</p>
-          </div>
+                  <h1>
+                    {t("dashWelcome", lang)}, {userName}! 👋
+                  </h1>
 
-          <div className="welcome-cta-group">
-            <button
-              className="detect-btn"
-              onClick={() => {
-                window.location.href = "/#detect";
-              }}
-            >
-              {t("dashBtnDetect", lang)}
-            </button>
-            <button
-              className="dash-camera-btn"
-              onClick={() => {
-                window.location.href = "/ocr";
-              }}
-            >
-              📷 Live Camera AI & OCR
-            </button>
-            {detections.some((d) => !d.is_healthy) && (
-              <button
-                type="button"
-                className="dash-top-recovery-btn"
-                onClick={() => {
-                  const firstInfected = detections.find((d) => !d.is_healthy);
-                  if (firstInfected) setRecoveryTarget(firstInfected);
-                }}
-              >
-                🔄 Check Crop Recovery
-              </button>
-            )}
-          </div>
-        </div>
+                  <p>{t("dashSubtitle", lang)}</p>
+                </div>
 
-        {/* CONNECTED FARM PROFILE & LIVE CLIMATE ALERT STRIP */}
-        <div className={`dash-farm-banner urgency-${(climateStatus?.urgency || "normal").toLowerCase()}`}>
-          <div className="dash-farm-info">
-            <div className="dash-farm-title-row">
-              <span className="dash-farm-badge">
-                {savedAlertConfig?.alertsEnabled ? "🔔 Auto-Alerts Active" : "🔔 Alerts Ready"}
-              </span>
-              <strong>
-                {climateStatus?.notification?.title ||
-                  `Farm Monitoring: ${savedAlertConfig?.crop || "Tomato"} • ${savedAlertConfig?.location || "Set GPS on Home"}`}
-              </strong>
-            </div>
-            <div className="dash-farm-meta">
-              {user?.email && <span>✉️ {user.email}</span>}
-              {user?.phone && <span>📱 +91 {user.phone}</span>}
-              {climateStatus?.optimal_spray_window && (
-                <span>🕒 Best Spray Window: <strong>{climateStatus.optimal_spray_window}</strong></span>
-              )}
-            </div>
-          </div>
-          <a href="/#home" className="dash-farm-manage-btn">
-            Manage Farm & Alerts →
-          </a>
-        </div>
+                <div className="welcome-cta-group">
+                  <button
+                    className="detect-btn"
+                    onClick={() => {
+                      window.location.href = "/#detect";
+                    }}
+                  >
+                    {t("dashBtnDetect", lang)}
+                  </button>
+                  <button
+                    className="dash-camera-btn"
+                    onClick={() => {
+                      window.location.href = "/ocr";
+                    }}
+                  >
+                    📷 Live Camera AI & OCR
+                  </button>
+                  {detections.some((d) => !d.is_healthy) && (
+                    <button
+                      type="button"
+                      className="dash-top-recovery-btn"
+                      onClick={() => {
+                        const firstInfected = detections.find((d) => !d.is_healthy);
+                        if (firstInfected) setRecoveryTarget(firstInfected);
+                      }}
+                    >
+                      🔄 Check Crop Recovery
+                    </button>
+                  )}
+                </div>
+              </div>
 
-        {/* STAT CARDS */}
-        <div className="dashboard-stats">
-          <div className="dashboard-card">
-            <div className="card-icon">🌱</div>
-            <div>
-              <p>{t("dashTotalCrops", lang)}</p>
-              <h2>{loading ? "..." : stats.total_crops}</h2>
-            </div>
-          </div>
+              {/* CONNECTED FARM PROFILE & LIVE CLIMATE ALERT STRIP */}
+              <div className={`dash-farm-banner urgency-${(climateStatus?.urgency || "normal").toLowerCase()}`}>
+                <div className="dash-farm-info">
+                  <div className="dash-farm-title-row">
+                    <span className="dash-farm-badge">
+                      {savedAlertConfig?.alertsEnabled ? "🔔 Auto-Alerts Active" : "🔔 Alerts Ready"}
+                    </span>
+                    <strong>
+                      {climateStatus?.notification?.title ||
+                        `Farm Monitoring: ${savedAlertConfig?.crop || "Tomato"} • ${savedAlertConfig?.location || "Set GPS on Home"}`}
+                    </strong>
+                  </div>
+                  <div className="dash-farm-meta">
+                    {user?.email && <span>✉️ {user.email}</span>}
+                    {user?.phone && <span>📱 +91 {user.phone}</span>}
+                    {climateStatus?.optimal_spray_window && (
+                      <span>🕒 Best Spray Window: <strong>{climateStatus.optimal_spray_window}</strong></span>
+                    )}
+                  </div>
+                </div>
+                <a href="/#home" className="dash-farm-manage-btn">
+                  Manage Farm & Alerts →
+                </a>
+              </div>
 
-          <div className="dashboard-card">
-            <div className="card-icon">🔍</div>
-            <div>
-              <p>{t("dashTotalScans", lang)}</p>
-              <h2>{loading ? "..." : stats.total_scans}</h2>
-            </div>
-          </div>
+              {/* 5 KPI STAT CARDS */}
+              <div className="dashboard-stats">
+                <div className="dashboard-card kpi-emerald">
+                  <div className="kpi-top">
+                    <div className="card-icon">🔍</div>
+                    <span className="kpi-trend positive">{stats.total_crops} crops</span>
+                  </div>
+                  <div>
+                    <p>{t("dashTotalScans", lang)}</p>
+                    <h2>{loading ? "..." : stats.total_scans}</h2>
+                  </div>
+                </div>
 
-          <div className="dashboard-card">
-            <div className="card-icon">⚠️</div>
-            <div>
-              <p>{t("dashDiseasesFound", lang)}</p>
-              <h2>{loading ? "..." : stats.diseases_found}</h2>
-            </div>
-          </div>
+                <div className="dashboard-card kpi-green">
+                  <div className="kpi-top">
+                    <div className="card-icon">✅</div>
+                    <span className="kpi-trend positive">{healthyPct}% rate</span>
+                  </div>
+                  <div>
+                    <p>{t("dashHealthyCrops", lang)}</p>
+                    <h2>{loading ? "..." : stats.healthy_crops}</h2>
+                  </div>
+                </div>
 
-          <div className="dashboard-card">
-            <div className="card-icon">✅</div>
-            <div>
-              <p>{t("dashHealthyCrops", lang)}</p>
-              <h2>{loading ? "..." : stats.healthy_crops}</h2>
-            </div>
-          </div>
-        </div>
+                <div className="dashboard-card kpi-amber">
+                  <div className="kpi-top">
+                    <div className="card-icon">⚠️</div>
+                    <span className="kpi-trend warning">{stats.diseases_found} alerts</span>
+                  </div>
+                  <div>
+                    <p>{t("dashDiseasesFound", lang)}</p>
+                    <h2>{loading ? "..." : stats.diseases_found}</h2>
+                  </div>
+                </div>
 
-        {/* INTERACTIVE TELEMETRY CHARTS (DONUT + CROP BREAKDOWN) */}
+                <div className="dashboard-card kpi-rose">
+                  <div className="kpi-top">
+                    <div className="card-icon">🎯</div>
+                    <span className="kpi-trend neutral">AI Rate</span>
+                  </div>
+                  <div>
+                    <p>Disease Detection Rate</p>
+                    <h2>{loading ? "..." : `${diseasePct}%`}</h2>
+                  </div>
+                </div>
+
+                <div className="dashboard-card kpi-teal">
+                  <div className="kpi-top">
+                    <div className="card-icon">⚡</div>
+                    <span className="kpi-trend positive">{detections.length} logs</span>
+                  </div>
+                  <div>
+                    <p>Recent Activity</p>
+                    <h2 className="kpi-date-val">{loading ? "..." : latestDateLabel}</h2>
+                  </div>
+                </div>
+              </div>
+
+              {/* QUICK ACTIONS SHORTCUTS */}
+              <div className="dash-quick-actions-grid">
+                <a href="/#detect" className="dash-quick-action-card">
+                  <span className="qa-icon">🔬</span>
+                  <div className="qa-text">
+                    <strong>Analyze New Crop</strong>
+                    <span>Upload leaf photo for AI diagnosis</span>
+                  </div>
+                  <span className="qa-arrow">→</span>
+                </a>
+
+                <button
+                  type="button"
+                  className="dash-quick-action-card"
+                  onClick={() => {
+                    document.getElementById("recent-scans")?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  <span className="qa-icon">📋</span>
+                  <div className="qa-text">
+                    <strong>View Scan History</strong>
+                    <span>{stats.total_scans} recorded inspections</span>
+                  </div>
+                  <span className="qa-arrow">→</span>
+                </button>
+
+                <a href="/#how" className="dash-quick-action-card">
+                  <span className="qa-icon">📚</span>
+                  <div className="qa-text">
+                    <strong>Disease Library</strong>
+                    <span>19 crops &amp; 84 pathology classes</span>
+                  </div>
+                  <span className="qa-arrow">→</span>
+                </a>
+
+                <button
+                  type="button"
+                  className="dash-quick-action-card"
+                  onClick={() => {
+                    if (latestInfected) {
+                      setSelectedRxItem(latestInfected);
+                    } else {
+                      window.location.href = "/#detect";
+                    }
+                  }}
+                >
+                  <span className="qa-icon">💊</span>
+                  <div className="qa-text">
+                    <strong>Crop Recommendations</strong>
+                    <span>ICAR &amp; CIBRC spray guidance</span>
+                  </div>
+                  <span className="qa-arrow">→</span>
+                </button>
+              </div>
+            </>
+          );
+        })()}
+
+        {/* ANALYTICS SECTION (4 REAL-DATA CHARTS) */}
         {!loading && stats.total_scans > 0 && (() => {
           const total = Math.max(1, stats.total_scans);
           const healthyPct = Math.round((stats.healthy_crops / total) * 100);
@@ -311,81 +410,244 @@ function Dashboard() {
           const healthyDash = (healthyPct / 100) * circumference;
 
           const cropCounts = {};
+          const diseaseCounts = {};
+          const dateCounts = {};
+          const severityBuckets = { Healthy: 0, Mild: 0, Moderate: 0, Severe: 0 };
+
           detections.forEach((d) => {
             const c = d.crop || "Other";
             cropCounts[c] = (cropCounts[c] || 0) + 1;
+
+            const dis = d.disease || "Unknown";
+            diseaseCounts[dis] = (diseaseCounts[dis] || 0) + 1;
+
+            const dateKey = (d.detected_at || "").split(",")[0].trim() || "Recent";
+            dateCounts[dateKey] = (dateCounts[dateKey] || 0) + 1;
+
+            const sev = (d.severity || "").toLowerCase();
+            if (d.is_healthy || sev === "healthy") {
+              severityBuckets.Healthy += 1;
+            } else if (sev.includes("high") || sev.includes("severe") || sev.includes("critical")) {
+              severityBuckets.Severe += 1;
+            } else if (sev.includes("mild") || sev.includes("low")) {
+              severityBuckets.Mild += 1;
+            } else {
+              severityBuckets.Moderate += 1;
+            }
           });
+
           const topCrops = Object.entries(cropCounts)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 5);
           const maxCropCount = topCrops[0]?.[1] || 1;
 
+          const topDiseases = Object.entries(diseaseCounts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5);
+          const maxDiseaseCount = topDiseases[0]?.[1] || 1;
+
+          const timelineEntries = Object.entries(dateCounts).slice(0, 7).reverse();
+          const maxDayCount = Math.max(1, ...timelineEntries.map(([, v]) => v));
+          const svgW = 300;
+          const svgH = 110;
+          const padX = 18;
+          const padY = 14;
+          const plotW = svgW - padX * 2;
+          const plotH = svgH - padY * 2;
+          const points = timelineEntries.map(([, cnt], idx) => {
+            const x = timelineEntries.length === 1
+              ? svgW / 2
+              : padX + (idx / (timelineEntries.length - 1)) * plotW;
+            const y = padY + plotH - (cnt / maxDayCount) * plotH;
+            return { x, y, cnt };
+          });
+          const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+          const areaPath = points.length > 0
+            ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padY + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padY + plotH).toFixed(1)} Z`
+            : "";
+
+          const detTotal = Math.max(1, detections.length);
+
           return (
-            <div className="dash-charts-grid">
-              {/* Chart 1: SVG Health Donut */}
-              <div className="dash-chart-card">
-                <div className="dash-chart-header">
-                  <h3>🩺 Canopy Health Breakdown</h3>
-                  <span className="dash-chart-sub">Healthy vs. Infected Scans</span>
-                </div>
-                <div className="dash-donut-row">
-                  <svg viewBox="0 0 116 116" className="dash-donut-svg">
-                    <circle cx="58" cy="58" r="44" fill="none" stroke="#fecaca" strokeWidth="14" />
-                    <circle
-                      cx="58"
-                      cy="58"
-                      r="44"
-                      fill="none"
-                      stroke="#16a34a"
-                      strokeWidth="14"
-                      strokeDasharray={`${healthyDash} ${circumference}`}
-                      strokeLinecap="round"
-                      transform="rotate(-90 58 58)"
-                    />
-                    <text x="58" y="55" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f172a">
-                      {healthyPct}%
-                    </text>
-                    <text x="58" y="70" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#64748b">
-                      HEALTHY
-                    </text>
-                  </svg>
-                  <div className="dash-donut-legend">
-                    <div className="legend-row">
-                      <span className="leg-dot green" />
-                      <span>Healthy Foliage: <strong>{stats.healthy_crops} ({healthyPct}%)</strong></span>
+            <>
+              <div className="dash-charts-grid">
+                {/* Chart 1: Healthy vs Diseased Donut */}
+                <div className="dash-chart-card">
+                  <div className="dash-chart-header">
+                    <h3>🩺 Healthy vs. Diseased Crops</h3>
+                    <span className="dash-chart-sub">Canopy health ratio</span>
+                  </div>
+                  <div className="dash-donut-row">
+                    <svg viewBox="0 0 116 116" className="dash-donut-svg">
+                      <circle cx="58" cy="58" r="44" fill="none" stroke="rgba(248, 113, 113, 0.28)" strokeWidth="14" />
+                      <circle
+                        cx="58"
+                        cy="58"
+                        r="44"
+                        fill="none"
+                        stroke="#10b981"
+                        strokeWidth="14"
+                        strokeDasharray={`${healthyDash} ${circumference}`}
+                        strokeLinecap="round"
+                        transform="rotate(-90 58 58)"
+                      />
+                      <text x="58" y="55" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f172a">
+                        {healthyPct}%
+                      </text>
+                      <text x="58" y="70" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#64748b">
+                        HEALTHY
+                      </text>
+                    </svg>
+                    <div className="dash-donut-legend">
+                      <div className="legend-row">
+                        <span className="leg-dot green" />
+                        <span>Healthy Foliage: <strong>{stats.healthy_crops} ({healthyPct}%)</strong></span>
+                      </div>
+                      <div className="legend-row">
+                        <span className="leg-dot red" />
+                        <span>Diseased Foliage: <strong>{stats.diseases_found} ({diseasePct}%)</strong></span>
+                      </div>
                     </div>
-                    <div className="legend-row">
-                      <span className="leg-dot red" />
-                      <span>Infected Foliage: <strong>{stats.diseases_found} ({diseasePct}%)</strong></span>
+                  </div>
+                </div>
+
+                {/* Chart 2: Crop-Wise Analysis */}
+                <div className="dash-chart-card">
+                  <div className="dash-chart-header">
+                    <h3>🌾 Crop-Wise Analysis</h3>
+                    <span className="dash-chart-sub">Most inspected crops</span>
+                  </div>
+                  <div className="dash-bars-list">
+                    {topCrops.map(([cropLabel, cnt]) => (
+                      <div key={cropLabel} className="dash-bar-item">
+                        <div className="dash-bar-labels">
+                          <span>{translateCrop(cropLabel, lang)}</span>
+                          <strong>{cnt} scans</strong>
+                        </div>
+                        <div className="dash-bar-track">
+                          <div
+                            className="dash-bar-fill"
+                            style={{ width: `${Math.max(10, Math.round((cnt / maxCropCount) * 100))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Chart 3: Disease Detection Distribution */}
+                <div className="dash-chart-card">
+                  <div className="dash-chart-header">
+                    <h3>🦠 Disease Detection Distribution</h3>
+                    <span className="dash-chart-sub">Top identified conditions</span>
+                  </div>
+                  <div className="dash-bars-list">
+                    {topDiseases.map(([diseaseLabel, cnt]) => {
+                      const isH = diseaseLabel.toLowerCase().includes("healthy");
+                      return (
+                        <div key={diseaseLabel} className="dash-bar-item">
+                          <div className="dash-bar-labels">
+                            <span>{translateDisease(diseaseLabel, lang)}</span>
+                            <strong>{cnt} ({Math.round((cnt / detTotal) * 100)}%)</strong>
+                          </div>
+                          <div className="dash-bar-track">
+                            <div
+                              className={`dash-bar-fill ${isH ? "" : "disease-bar"}`}
+                              style={{ width: `${Math.max(10, Math.round((cnt / maxDiseaseCount) * 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Chart 4: Scan Activity Over Time */}
+                <div className="dash-chart-card">
+                  <div className="dash-chart-header">
+                    <h3>📈 Scan Activity Over Time</h3>
+                    <span className="dash-chart-sub">Inspections by date</span>
+                  </div>
+                  <div className="dash-activity-chart-wrap">
+                    <svg viewBox={`0 0 ${svgW} ${svgH}`} className="dash-activity-svg" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="cgAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#10b981" stopOpacity="0.42" />
+                          <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+                        </linearGradient>
+                      </defs>
+                      {areaPath && <path d={areaPath} fill="url(#cgAreaGrad)" />}
+                      {linePath && <path d={linePath} fill="none" stroke="#34d399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+                      {points.map((p, idx) => (
+                        <circle key={idx} cx={p.x} cy={p.y} r="3.8" fill="#10b981" stroke="#ecfdf5" strokeWidth="1.5" />
+                      ))}
+                    </svg>
+                    <div className="dash-activity-axis">
+                      {timelineEntries.map(([dLabel, cnt]) => (
+                        <span key={dLabel} title={`${dLabel}: ${cnt} scans`}>
+                          {dLabel.split(" ").slice(0, 2).join(" ")}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Chart 2: Top Scanned Crops */}
-              <div className="dash-chart-card">
-                <div className="dash-chart-header">
-                  <h3>🌾 Recent Crop Distribution</h3>
-                  <span className="dash-chart-sub">Most inspected crops</span>
+              {/* DISEASE INSIGHTS (SEVERITY BREAKDOWN) + RECENT ACTIVITY TIMELINE */}
+              <div className="dash-insights-activity-grid">
+                <div className="dash-chart-card">
+                  <div className="dash-chart-header">
+                    <h3>🛡️ Severity Breakdown &amp; Disease Insights</h3>
+                    <span className="dash-chart-sub">Distribution across {detections.length} logged scans</span>
+                  </div>
+                  <div className="dash-severity-list">
+                    {[
+                      { key: "Healthy", label: "Healthy Foliage", count: severityBuckets.Healthy, cls: "sev-healthy" },
+                      { key: "Mild", label: "Mild / Early Stage", count: severityBuckets.Mild, cls: "sev-mild" },
+                      { key: "Moderate", label: "Moderate Infection", count: severityBuckets.Moderate, cls: "sev-moderate" },
+                      { key: "Severe", label: "High / Severe Risk", count: severityBuckets.Severe, cls: "sev-severe" },
+                    ].map((row) => {
+                      const pct = Math.round((row.count / detTotal) * 100);
+                      return (
+                        <div key={row.key} className="dash-severity-item">
+                          <div className="dash-severity-head">
+                            <span className={`sev-pill ${row.cls}`}>{row.label}</span>
+                            <strong>{row.count} scans ({pct}%)</strong>
+                          </div>
+                          <div className="dash-bar-track">
+                            <div className={`dash-bar-fill ${row.cls}`} style={{ width: `${row.count > 0 ? Math.max(6, pct) : 0}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="dash-bars-list">
-                  {topCrops.map(([cropLabel, cnt]) => (
-                    <div key={cropLabel} className="dash-bar-item">
-                      <div className="dash-bar-labels">
-                        <span>{translateCrop(cropLabel, lang)}</span>
-                        <strong>{cnt} scans</strong>
+
+                <div className="dash-chart-card">
+                  <div className="dash-chart-header">
+                    <h3>🕒 Recent Activity Timeline</h3>
+                    <span className="dash-chart-sub">Latest field diagnostics</span>
+                  </div>
+                  <div className="dash-activity-timeline">
+                    {detections.slice(0, 5).map((item, idx) => (
+                      <div key={item.id || idx} className="timeline-item">
+                        <span className={`timeline-dot ${item.is_healthy ? "is-healthy" : "is-diseased"}`} />
+                        <div className="timeline-body">
+                          <div className="timeline-top">
+                            <strong>{translateCrop(item.crop, lang)} — {translateDisease(item.disease, lang)}</strong>
+                            <span className="timeline-conf">{item.confidence}%</span>
+                          </div>
+                          <div className="timeline-meta">
+                            <span>Severity: {item.severity || (item.is_healthy ? "Healthy" : "Moderate")}</span>
+                            <span>{item.detected_at || "Recently"}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="dash-bar-track">
-                        <div
-                          className="dash-bar-fill"
-                          style={{ width: `${Math.max(10, Math.round((cnt / maxCropCount) * 100))}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            </>
           );
         })()}
 
@@ -519,7 +781,7 @@ function Dashboard() {
         </div>
 
         {/* RECENT RESULTS */}
-        <section className="recent-section">
+        <section className="recent-section" id="recent-scans">
           <div className="section-title">
             <div>
               <h2>{t("dashRecentTitle", lang)}</h2>
@@ -564,63 +826,82 @@ function Dashboard() {
                 <span>{t("dashColCrop", lang)}</span>
                 <span>{t("dashColDisease", lang)}</span>
                 <span>{t("dashColConfidence", lang)}</span>
+                <span>Severity</span>
                 <span>{t("dashColDate", lang)}</span>
                 <span>{t("dashColStatus", lang)}</span>
                 <span>{t("dashColPrescription", lang)}</span>
               </div>
 
-              {(showAll ? detections : detections.slice(0, 5)).map((item) => (
-                <div key={item.id} className="table-row">
-                  <span className="cell-crop">
-                    {CROP_THUMBS[item.crop] ? (
-                      <img src={CROP_THUMBS[item.crop]} alt={item.crop} className="crop-row-thumb" />
-                    ) : (
-                      <span className="crop-row-emoji">🌿</span>
-                    )}
-                    <span className="crop-name-text">{translateCrop(item.crop, lang)}</span>
-                  </span>
-                  <span className="cell-disease">
-                    {translateDisease(item.disease, lang)}
-                  </span>
-                  <span className="cell-confidence">
-                    <strong>{item.confidence}%</strong>
-                  </span>
-                  <span className="cell-date">
-                    {item.detected_at || "—"}
-                  </span>
-                  <span>
-                    {item.is_healthy ? (
-                      <span className="healthy-status">
-                        ✅ {t("dashStatusHealthy", lang)}
+              {(showAll ? detections : detections.slice(0, 5)).map((item) => {
+                const sevText = item.severity || (item.is_healthy ? "Healthy" : "Moderate");
+                const sevLow = sevText.toLowerCase();
+                const sevClass = item.is_healthy || sevLow === "healthy"
+                  ? "sev-healthy"
+                  : sevLow.includes("high") || sevLow.includes("severe")
+                  ? "sev-severe"
+                  : sevLow.includes("mild") || sevLow.includes("low")
+                  ? "sev-mild"
+                  : "sev-moderate";
+
+                return (
+                  <div key={item.id} className="table-row">
+                    <span className="cell-crop">
+                      {CROP_THUMBS[item.crop] ? (
+                        <img src={CROP_THUMBS[item.crop]} alt={item.crop} className="crop-row-thumb" />
+                      ) : (
+                        <span className="crop-row-emoji">🌿</span>
+                      )}
+                      <span className="crop-name-text">{translateCrop(item.crop, lang)}</span>
+                    </span>
+                    <span className="cell-disease">
+                      {translateDisease(item.disease, lang)}
+                    </span>
+                    <span className="cell-confidence">
+                      <strong>{item.confidence}%</strong>
+                      <span className="conf-mini-bar">
+                        <span className="conf-mini-fill" style={{ width: `${Math.min(100, Number(item.confidence) || 0)}%` }} />
                       </span>
-                    ) : (
-                      <span className="warning-status">
-                        ⚠️ {t("dashStatusDetected", lang)}
-                      </span>
-                    )}
-                  </span>
-                  <span className="cell-prescription">
-                    <button
-                      type="button"
-                      className="dash-print-slip-btn"
-                      onClick={() => setSelectedRxItem(item)}
-                      title={t("dashBtnSlip", lang)}
-                    >
-                      {t("dashBtnSlip", lang)}
-                    </button>
-                    {!item.is_healthy && (
+                    </span>
+                    <span className="cell-severity">
+                      <span className={`sev-pill ${sevClass}`}>{sevText}</span>
+                    </span>
+                    <span className="cell-date">
+                      {item.detected_at || "—"}
+                    </span>
+                    <span>
+                      {item.is_healthy ? (
+                        <span className="healthy-status">
+                          ✅ {t("dashStatusHealthy", lang)}
+                        </span>
+                      ) : (
+                        <span className="warning-status">
+                          ⚠️ {t("dashStatusDetected", lang)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="cell-prescription">
                       <button
                         type="button"
-                        className="dash-recovery-check-btn"
-                        onClick={() => setRecoveryTarget(item)}
-                        title="Upload a follow-up leaf photo to check recovery"
+                        className="dash-print-slip-btn"
+                        onClick={() => setSelectedRxItem(item)}
+                        title={t("dashBtnSlip", lang)}
                       >
-                        🔄 Recovery
+                        {t("dashBtnSlip", lang)}
                       </button>
-                    )}
-                  </span>
-                </div>
-              ))}
+                      {!item.is_healthy && (
+                        <button
+                          type="button"
+                          className="dash-recovery-check-btn"
+                          onClick={() => setRecoveryTarget(item)}
+                          title="Upload a follow-up leaf photo to check recovery"
+                        >
+                          🔄 Recovery
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
