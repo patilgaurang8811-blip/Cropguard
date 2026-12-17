@@ -116,6 +116,13 @@ function Dashboard() {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
+  useEffect(() => {
+    const activeTab = document.querySelector(".dash-nav-links .dash-nav-active");
+    if (activeTab && typeof activeTab.scrollIntoView === "function") {
+      activeTab.scrollIntoView({ inline: "center", block: "nearest" });
+    }
+  }, []);
+
   return (
     <div className="dashboard">
       {/* UNIFIED CROPGUARD NAVBAR */}
