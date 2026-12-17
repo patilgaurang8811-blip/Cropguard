@@ -1393,23 +1393,28 @@ useEffect(() => {
 
           <div className="hero-trust">
 
-            <div>
-              <strong>{t("heroTrustAi", lang)}</strong>
-              <span>{t("heroTrustAiSub", lang)}</span>
+            <div className="hero-metric-card">
+              <span className="hero-metric-icon" aria-hidden="true">🧠</span>
+              <div className="hero-metric-text">
+                <strong>{t("heroTrustAi", lang)}</strong>
+                <span>{t("heroTrustAiSub", lang)}</span>
+              </div>
             </div>
 
-            <div className="trust-line"></div>
-
-            <div>
-              <strong>{t("heroTrustFast", lang)}</strong>
-              <span>{t("heroTrustFastSub", lang)}</span>
+            <div className="hero-metric-card">
+              <span className="hero-metric-icon" aria-hidden="true">⚡</span>
+              <div className="hero-metric-text">
+                <strong>{t("heroTrustFast", lang)}</strong>
+                <span>{t("heroTrustFastSub", lang)}</span>
+              </div>
             </div>
 
-            <div className="trust-line"></div>
-
-            <div>
-              <strong>{t("heroTrustSmart", lang)}</strong>
-              <span>{t("heroTrustSmartSub", lang)}</span>
+            <div className="hero-metric-card">
+              <span className="hero-metric-icon" aria-hidden="true">🌿</span>
+              <div className="hero-metric-text">
+                <strong>{t("heroTrustSmart", lang)}</strong>
+                <span>{t("heroTrustSmartSub", lang)}</span>
+              </div>
             </div>
 
           </div>
@@ -1438,6 +1443,7 @@ useEffect(() => {
                 alt="Tomato Leaf Sample"
                 className="scanner-leaf-img"
               />
+              <span className="hero-disease-badge">🍂 Early Blight</span>
             </div>
 
             <div className="hero-card-meta">
@@ -1446,6 +1452,28 @@ useEffect(() => {
                 <span>Tomato Foliage • Early Blight Check</span>
               </div>
               <span className="hero-ready-tag">Ready to Scan</span>
+            </div>
+
+            <div className="hero-card-indicators">
+              <div className="hero-indicator-box">
+                <div className="hero-indicator-head">
+                  <span>Confidence</span>
+                  <strong>95.4%</strong>
+                </div>
+                <div className="hero-indicator-bar">
+                  <div className="hero-indicator-fill conf-fill" style={{ width: "95.4%" }}></div>
+                </div>
+              </div>
+
+              <div className="hero-indicator-box">
+                <div className="hero-indicator-head">
+                  <span>Severity</span>
+                  <strong className="severity-moderate-text">Moderate</strong>
+                </div>
+                <div className="hero-indicator-bar">
+                  <div className="hero-indicator-fill sev-fill" style={{ width: "42%" }}></div>
+                </div>
+              </div>
             </div>
           </div>
 

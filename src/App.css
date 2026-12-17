@@ -6755,6 +6755,17 @@ body.dark-command .nav-links {
   color: #47554d;
 }
 
+body.dark-command .nav-bell-btn {
+  background: rgba(29, 52, 40, 0.9) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(110, 231, 183, 0.28) !important;
+}
+
+body.dark-command .nav-bell-btn:hover {
+  background: #224031 !important;
+  border-color: rgba(110, 231, 183, 0.5) !important;
+}
+
 body.dark-command .nav-menu-toggle {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.16);
@@ -7313,4 +7324,619 @@ body.dark-command .etl-action-title {
 
 body.dark-command .etl-action-recommendation {
   color: #e6f0ea !important;
+}
+
+/* =====================================================
+   HOMEPAGE UI POLISH (DARK FOREST-GREEN & LIGHT PARITY)
+   ===================================================== */
+
+/* 1. Navbar spacing, modern hover effects & polished buttons */
+.navbar {
+  height: 76px;
+  padding: 0 clamp(20px, 4.5vw, 60px);
+  z-index: 10000;
+  transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.nav-dropdown-menu {
+  z-index: 10050;
+}
+
+.nav-links {
+  gap: 8px;
+}
+
+.nav-links a {
+  position: relative;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: #16a34a;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.22s ease;
+}
+
+.nav-links a:hover {
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.nav-links a:hover::after {
+  transform: scaleX(1);
+}
+
+body.dark-command .nav-links a {
+  color: #d6e4dc !important;
+}
+
+body.dark-command .nav-links a::after {
+  background: #4ade80;
+}
+
+body.dark-command .nav-links a:hover {
+  color: #ffffff !important;
+  background: rgba(74, 222, 128, 0.12) !important;
+}
+
+.nav-actions {
+  gap: 10px;
+}
+
+.nav-bell-btn,
+.login-nav-button,
+.nav-menu-toggle {
+  min-height: 40px;
+  border-radius: 10px;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nav-bell-btn:hover,
+.login-nav-button:hover,
+.nav-menu-toggle:hover {
+  transform: translateY(-1px);
+}
+
+body.dark-command .login-nav-button {
+  background: linear-gradient(135deg, #16a34a, #10b981) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(110, 231, 183, 0.35) !important;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.24) !important;
+  font-weight: 700;
+}
+
+body.dark-command .login-nav-button:hover {
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.36) !important;
+  border-color: rgba(110, 231, 183, 0.6) !important;
+}
+
+body.dark-command .nav-bell-btn {
+  background: rgba(29, 52, 40, 0.9) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(110, 231, 183, 0.28) !important;
+}
+
+body.dark-command .nav-bell-btn:hover {
+  background: #224031 !important;
+  border-color: rgba(110, 231, 183, 0.5) !important;
+}
+
+body.dark-command .nav-menu-toggle {
+  background: rgba(29, 52, 40, 0.9) !important;
+  color: #e6f0ea !important;
+  border: 1px solid rgba(110, 231, 183, 0.28) !important;
+}
+
+body.dark-command .nav-menu-toggle:hover {
+  background: #224031 !important;
+  border-color: rgba(110, 231, 183, 0.5) !important;
+}
+
+/* 2. Hero layout, dotted background & ambient green glow */
+.hero {
+  min-height: auto;
+  padding: clamp(52px, 6vw, 84px) clamp(20px, 6vw, 84px);
+  gap: clamp(32px, 4.5vw, 64px);
+  overflow: hidden;
+  background:
+    radial-gradient(rgba(22, 163, 74, 0.14) 1.25px, transparent 1.25px) 0 0 / 26px 26px,
+    radial-gradient(circle at 82% 32%, rgba(34, 197, 94, 0.16) 0%, transparent 46%),
+    radial-gradient(circle at 14% 78%, rgba(16, 185, 129, 0.09) 0%, transparent 42%),
+    linear-gradient(145deg, #effaf2 0%, #ffffff 54%, #f2fbf4 100%);
+}
+
+body.dark-command .hero {
+  background:
+    radial-gradient(rgba(74, 222, 128, 0.14) 1.25px, transparent 1.25px) 0 0 / 26px 26px,
+    radial-gradient(circle at 78% 36%, rgba(16, 185, 129, 0.2) 0%, transparent 46%),
+    radial-gradient(circle at 12% 18%, rgba(34, 197, 94, 0.12) 0%, transparent 38%),
+    linear-gradient(145deg, #0d1912 0%, #13251c 52%, #0f1e16 100%) !important;
+}
+
+.hero-content {
+  flex: 1 1 54%;
+  max-width: 630px;
+}
+
+.hero-visual {
+  flex: 0 1 420px;
+  width: 100%;
+  max-width: 420px;
+  position: relative;
+}
+
+.hero-visual .glow {
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.28) 0%, rgba(16, 185, 129, 0.08) 55%, transparent 75%);
+  filter: blur(42px);
+  pointer-events: none;
+}
+
+body.dark-command .hero-visual .glow {
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.26) 0%, rgba(16, 185, 129, 0.1) 55%, transparent 75%);
+}
+
+/* 3. Refined Hero Heading & Typography */
+.hero-badge {
+  padding: 7px 14px;
+  font-size: 11.5px;
+  letter-spacing: 0.75px;
+  border-radius: 999px;
+}
+
+body.dark-command .hero-badge {
+  background: rgba(29, 52, 40, 0.85) !important;
+  border-color: rgba(74, 222, 128, 0.34) !important;
+  color: #86efac !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.hero h1 {
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-weight: 800;
+  font-size: clamp(36px, 4.4vw, 58px);
+  line-height: 1.09;
+  letter-spacing: -1.4px;
+  margin: 18px 0 18px;
+}
+
+.hero h1 span {
+  display: inline-block;
+  margin-top: 4px;
+  background: linear-gradient(120deg, #15803d 0%, #10b981 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+body.dark-command .hero h1 {
+  color: #f8fafc !important;
+}
+
+body.dark-command .hero h1 span {
+  background: linear-gradient(120deg, #6ee7b7 0%, #34d399 55%, #4ade80 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+
+.hero-description {
+  max-width: 560px;
+  font-size: clamp(15.5px, 1.35vw, 17.5px);
+  line-height: 1.68;
+  margin-bottom: 28px;
+}
+
+/* 4. Consistent 3 CTA Buttons with Prominent Emerald Primary */
+.hero-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hero-buttons .primary-button,
+.hero-buttons .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 22px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease, border-color 0.22s ease;
+}
+
+.hero-buttons .primary-button {
+  background: linear-gradient(135deg, #16a34a 0%, #10b981 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(110, 231, 183, 0.35);
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28);
+}
+
+.hero-buttons .primary-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(16, 185, 129, 0.38);
+}
+
+.hero-buttons .secondary-button {
+  border: 1px solid #cbe2d2;
+  background: #ffffff;
+  color: #166534;
+  box-shadow: 0 4px 12px rgba(20, 45, 28, 0.05);
+}
+
+.hero-buttons .secondary-button:hover {
+  border-color: #16a34a;
+  background: #f3fbf5;
+  transform: translateY(-2px);
+}
+
+body.dark-command .hero-buttons .secondary-button {
+  background: rgba(29, 52, 40, 0.85) !important;
+  color: #e6f0ea !important;
+  border: 1px solid rgba(110, 231, 183, 0.28) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2) !important;
+}
+
+body.dark-command .hero-buttons .secondary-button:hover {
+  background: rgba(36, 66, 50, 0.95) !important;
+  border-color: rgba(110, 231, 183, 0.55) !important;
+  color: #ffffff !important;
+}
+
+/* 5. Bottom Hero Statistics -> Compact Metric Cards with Icons */
+.hero-trust {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.hero-metric-card {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #d5e8da;
+  box-shadow: 0 6px 18px rgba(20, 45, 28, 0.05);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.hero-metric-card:hover {
+  transform: translateY(-2px);
+  border-color: #86efac;
+  box-shadow: 0 10px 24px rgba(20, 45, 28, 0.09);
+}
+
+.hero-metric-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+  background: #e8f7ec;
+  border: 1px solid #c6ebd0;
+}
+
+.hero-metric-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hero-metric-text strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #14231a;
+}
+
+.hero-metric-text span {
+  font-size: 11.5px;
+  line-height: 1.3;
+  margin-top: 2px;
+  color: #47554d;
+}
+
+body.dark-command .hero-metric-card {
+  background: rgba(23, 42, 32, 0.9) !important;
+  border-color: rgba(110, 231, 183, 0.24) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22) !important;
+}
+
+body.dark-command .hero-metric-card:hover {
+  border-color: rgba(74, 222, 128, 0.5) !important;
+  background: rgba(29, 52, 40, 0.95) !important;
+}
+
+body.dark-command .hero-metric-icon {
+  background: #1d3428 !important;
+  border-color: rgba(74, 222, 128, 0.34) !important;
+}
+
+body.dark-command .hero-metric-text strong {
+  color: #f8fafc !important;
+}
+
+body.dark-command .hero-metric-text span {
+  color: #cbe0d3 !important;
+}
+
+/* 6. Right-Side AI Leaf Scanner Card (Compact, No Empty Space, Rich Indicators) */
+.plant-card.hero-scanner-card.hero-simple-card {
+  height: auto !important;
+  min-height: 0 !important;
+  width: 100%;
+  max-width: 420px;
+  padding: 18px;
+  border-radius: 20px;
+  gap: 14px;
+  align-items: stretch;
+  justify-content: flex-start;
+  box-shadow: 0 18px 42px rgba(15, 38, 24, 0.12);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.plant-card.hero-scanner-card.hero-simple-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 24px 52px rgba(15, 38, 24, 0.16);
+}
+
+body.dark-command .plant-card.hero-scanner-card.hero-simple-card {
+  background: linear-gradient(165deg, #172a20 0%, #13231b 100%) !important;
+  border: 1px solid rgba(110, 231, 183, 0.28) !important;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+body.dark-command .plant-card.hero-scanner-card.hero-simple-card:hover {
+  border-color: rgba(74, 222, 128, 0.5) !important;
+}
+
+body.dark-command .ai-status-pill {
+  background: #13281d !important;
+  border-color: rgba(74, 222, 128, 0.35) !important;
+  color: #86efac !important;
+}
+
+body.dark-command .hero-conf-pill {
+  background: #1d3428 !important;
+  border: 1px solid rgba(110, 231, 183, 0.26);
+  color: #e6f0ea !important;
+}
+
+.hero-leaf-frame {
+  position: relative;
+  border-radius: 14px;
+  aspect-ratio: 16 / 10;
+  border: 1px solid #d5e6da;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
+body.dark-command .hero-leaf-frame {
+  border-color: rgba(110, 231, 183, 0.24) !important;
+}
+
+.hero-disease-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fef3c7;
+  background: rgba(16, 29, 22, 0.84);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+body.dark-command .hero-ready-tag {
+  background: #13281d !important;
+  color: #86efac !important;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+}
+
+.hero-card-indicators {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hero-indicator-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f5faf6;
+  border: 1px solid #dcece0;
+}
+
+body.dark-command .hero-indicator-box {
+  background: #1d3428 !important;
+  border-color: rgba(110, 231, 183, 0.22) !important;
+}
+
+.hero-indicator-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+}
+
+.hero-indicator-head span {
+  color: #47554d;
+  font-weight: 600;
+}
+
+.hero-indicator-head strong {
+  color: #15803d;
+  font-weight: 800;
+}
+
+.hero-indicator-head strong.severity-moderate-text {
+  color: #b45309;
+}
+
+body.dark-command .hero-indicator-head span {
+  color: #cbe0d3 !important;
+}
+
+body.dark-command .hero-indicator-head strong {
+  color: #86efac !important;
+}
+
+body.dark-command .hero-indicator-head strong.severity-moderate-text {
+  color: #fbbf24 !important;
+}
+
+.hero-indicator-bar {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(20, 35, 26, 0.1);
+  overflow: hidden;
+}
+
+body.dark-command .hero-indicator-bar {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hero-indicator-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.hero-indicator-fill.conf-fill {
+  background: linear-gradient(90deg, #16a34a, #34d399);
+}
+
+.hero-indicator-fill.sev-fill {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+/* 7. Bottom .stats section polish */
+.stats {
+  gap: 18px;
+  padding: 28px clamp(20px, 6vw, 84px);
+}
+
+.stat-item {
+  border-radius: 16px;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.stat-item:hover {
+  transform: translateY(-2px);
+}
+
+body.dark-command .stat-item:hover {
+  border-color: rgba(74, 222, 128, 0.45) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* 8. Responsive Hero & Mobile Navbar */
+@media (max-width: 960px) {
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 44px 24px 48px;
+  }
+
+  .hero-content {
+    max-width: 100%;
+  }
+
+  .hero-visual {
+    max-width: 440px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 750px) {
+  .navbar {
+    height: auto;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 8px;
+  }
+
+  .nav-links {
+    gap: 6px;
+    padding: 6px 2px 2px;
+  }
+
+  .nav-links a {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .nav-links a::after {
+    left: 10px;
+    right: 10px;
+    bottom: 2px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding: 34px 16px 40px;
+  }
+
+  .hero-trust {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  .hero-buttons {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-buttons .primary-button,
+  .hero-buttons .secondary-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-links a,
+  .nav-links a::after,
+  .nav-bell-btn,
+  .login-nav-button,
+  .nav-menu-toggle,
+  .hero-buttons .primary-button,
+  .hero-buttons .secondary-button,
+  .hero-metric-card,
+  .plant-card.hero-scanner-card.hero-simple-card,
+  .stat-item {
+    transition: none !important;
+  }
 }
