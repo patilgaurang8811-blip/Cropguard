@@ -7033,3 +7033,29 @@ body.dark-command .weather-toggle-btn {
   color: #e2e8f0 !important;
   border-color: rgba(74, 222, 128, 0.28) !important;
 }
+
+/* Dark Mode Fix for Crop Avatar Cards, Diagnostic Tip & Sample Photos Container */
+body.dark-command .crop-avatar-card,
+body.dark-command .leaf-guide-tip,
+body.dark-command .quick-samples-container {
+  background: #09150f !important;
+  border-color: rgba(74, 222, 128, 0.28) !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-command .crop-avatar-card.active-crop {
+  background: #13281d !important;
+  border-color: #22c55e !important;
+}
+
+body.dark-command .crop-avatar-name,
+body.dark-command .crop-avatar-card small,
+body.dark-command .crop-avatar-card span {
+  color: #f1f5f9 !important;
+}
+
+body.dark-command .leaf-guide-tip strong,
+body.dark-command .quick-samples-header span,
+body.dark-command .quick-samples-header small {
+  color: #e2e8f0 !important;
+}
