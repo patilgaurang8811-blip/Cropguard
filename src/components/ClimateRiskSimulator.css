@@ -363,3 +363,28 @@ body.dark-command .sim-field select {
   color: #f8fafc !important;
   border-color: rgba(74, 222, 128, 0.3) !important;
 }
+
+/* Lifted Botanical Slate Dark Palette for Simulator */
+body.dark-command .simulator-section {
+  background: #101d16 !important;
+}
+
+body.dark-command .sim-container {
+  background: #172a20 !important;
+  border-color: rgba(110, 231, 183, 0.24) !important;
+}
+
+body.dark-command .sim-controls,
+body.dark-command .sim-verdict-banner,
+body.dark-command .sim-advice-box,
+body.dark-command .sim-field select,
+body.dark-command .sim-crop-picker select,
+body.dark-command .sim-rain-btn {
+  background: #1d3428 !important;
+  border-color: rgba(110, 231, 183, 0.26) !important;
+}
+
+body.dark-command .sim-rain-btn.active {
+  background: #16a34a !important;
+  border-color: #22c55e !important;
+}

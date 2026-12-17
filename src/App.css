@@ -7059,3 +7059,86 @@ body.dark-command .quick-samples-header span,
 body.dark-command .quick-samples-header small {
   color: #e2e8f0 !important;
 }
+
+/* =====================================================
+   LIFTED BOTANICAL SLATE DARK PALETTE (EASIER ON EYES)
+   ===================================================== */
+body.dark-command {
+  background: #101d16 !important;
+  color: #e6f0ea !important;
+}
+
+body.dark-command .navbar {
+  background: rgba(18, 34, 26, 0.94) !important;
+  border-bottom-color: rgba(110, 231, 183, 0.22) !important;
+}
+
+body.dark-command .hero {
+  background:
+    radial-gradient(rgba(74, 222, 128, 0.12) 1.2px, transparent 1.2px) 0 0 / 26px 26px,
+    radial-gradient(circle at 80% 35%, rgba(34, 197, 94, 0.16) 0, transparent 48%),
+    linear-gradient(135deg, #101d16 0%, #15281f 55%, #101d16 100%) !important;
+}
+
+body.dark-command .stats,
+body.dark-command .crops-showcase-section,
+body.dark-command .how,
+body.dark-command .how-section,
+body.dark-command .detect-section,
+body.dark-command .about {
+  background: #101d16 !important;
+}
+
+body.dark-command .stat-card,
+body.dark-command .stat-item,
+body.dark-command .step-card,
+body.dark-command .how-card,
+body.dark-command .hero-scanner-card,
+body.dark-command .hero-simple-card,
+body.dark-command .upload-panel,
+body.dark-command .upload-card,
+body.dark-command .detect-card,
+body.dark-command .crop-conditions,
+body.dark-command .about-card,
+body.dark-command .about-features .feature,
+body.dark-command .live-weather-station-card,
+body.dark-command .dossier-hero-card,
+body.dark-command .dossier-severity-card,
+body.dark-command .dossier-card,
+body.dark-command .dossier-top-bar {
+  background: #172a20 !important;
+  border-color: rgba(110, 231, 183, 0.24) !important;
+}
+
+body.dark-command .drop-zone,
+body.dark-command .image-selected,
+body.dark-command .image-preview-container,
+body.dark-command .crop-avatar-card,
+body.dark-command .leaf-guide-tip,
+body.dark-command .quick-samples-container,
+body.dark-command .quick-sample-chip,
+body.dark-command .condition-field select,
+body.dark-command .condition-field input,
+body.dark-command .severity-gauge-panel,
+body.dark-command .tank-calc-card,
+body.dark-command .calc-stat,
+body.dark-command .gauge-desc,
+body.dark-command .accuracy-badge-card {
+  background: #1d3428 !important;
+  border-color: rgba(110, 231, 183, 0.26) !important;
+}
+
+body.dark-command .crop-avatar-card.active-crop {
+  background: #234232 !important;
+  border-color: #4ade80 !important;
+}
+
+body.dark-command .hero-description,
+body.dark-command .hero-trust span,
+body.dark-command .stat-item p,
+body.dark-command .how-card p,
+body.dark-command .drop-zone p,
+body.dark-command .about p,
+body.dark-command .conditions-heading p {
+  color: #d6e4dc !important;
+}

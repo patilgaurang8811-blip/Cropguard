@@ -1661,3 +1661,35 @@ body.dark-command .dash-compare-badge {
   color: #86efac !important;
   border: 1px solid rgba(74, 222, 128, 0.35) !important;
 }
+
+/* Lifted Botanical Slate Dark Palette for Dashboard */
+body.dark-command .dashboard {
+  background: #101d16 !important;
+}
+
+body.dark-command .dashboard-header {
+  background: rgba(18, 34, 26, 0.94) !important;
+}
+
+body.dark-command .dashboard-card,
+body.dark-command .dash-chart-card,
+body.dark-command .dash-compare-card,
+body.dark-command .recent-section,
+body.dark-command .detection-box,
+body.dark-command .dash-farm-banner,
+body.dark-command .table,
+body.dark-command .table-row {
+  background: #172a20 !important;
+  border-color: rgba(110, 231, 183, 0.24) !important;
+}
+
+body.dark-command .compare-slot,
+body.dark-command .compare-slot select,
+body.dark-command .table-header,
+body.dark-command .dash-bar-track,
+body.dark-command .dash-theme-btn,
+body.dark-command .dashboard-actions .language-selector,
+body.dark-command .dash-logout-btn {
+  background: #1d3428 !important;
+  border-color: rgba(110, 231, 183, 0.26) !important;
+}
