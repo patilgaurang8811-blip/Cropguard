@@ -2301,6 +2301,41 @@ def login():
 # INDIAN AGRICULTURAL PATHOLOGY VISION & PRIOR ENGINE
 # ============================================================
 
+def smart_leaf_crop(raw_pil):
+    """
+    Uses Excess Green (ExG) + olive/chlorotic lamina detection to find the
+    tight bounding box around the leaf, removing distracting field background.
+    Falls back to 80% center crop if leaf already fills the frame or mask is tiny.
+    """
+    w, h = raw_pil.size
+    small = raw_pil.convert("RGB").resize((160, 160), Image.BILINEAR)
+    arr = np.array(small, dtype=np.float32)
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    exg = 2.0 * g - r - b
+    bright = (r + g + b) / 3.0
+    leaf_mask = ((g > r * 0.98) & (g > b * 1.04) & (exg > 2.0)) | (
+        (g >= r * 0.90) & (g > b * 1.12) & (bright > 25.0) & (bright < 235.0)
+    )
+    ys, xs = np.where(leaf_mask)
+    if len(xs) >= 150:
+        x_min, x_max = int(xs.min()), int(xs.max())
+        y_min, y_max = int(ys.min()), int(ys.max())
+        cov = ((x_max - x_min) * (y_max - y_min)) / (160.0 * 160.0)
+        if 0.12 <= cov <= 0.85:
+            pad_x = int((x_max - x_min) * 0.10)
+            pad_y = int((y_max - y_min) * 0.10)
+            sx = w / 160.0
+            sy = h / 160.0
+            left = max(0, int((x_min - pad_x) * sx))
+            top = max(0, int((y_min - pad_y) * sy))
+            right = min(w, int((x_max + pad_x) * sx))
+            bottom = min(h, int((y_max + pad_y) * sy))
+            if (right - left) > 24 and (bottom - top) > 24:
+                return raw_pil.crop((left, top, right, bottom)).resize((128, 128), Image.BILINEAR)
+    crop_box = (int(w * 0.1), int(h * 0.1), int(w * 0.9), int(h * 0.9))
+    return raw_pil.crop(crop_box).resize((128, 128), Image.BILINEAR)
+
+
 def validate_plant_image(raw_pil):
     """
     Pre-filters uploaded images before disease classification to reject
@@ -3796,9 +3831,8 @@ def predict():
         v2_pil = v1_pil.transpose(Image.FLIP_LEFT_RIGHT)
         arr_2 = img_to_array(v2_pil)
 
-        w, h = raw_pil.size
-        crop_box = (int(w * 0.1), int(h * 0.1), int(w * 0.9), int(h * 0.9))
-        v3_pil = raw_pil.crop(crop_box).resize((128, 128), Image.BILINEAR)
+        # Smart ExG leaf-tight crop (reduces background soil/sky clutter)
+        v3_pil = smart_leaf_crop(raw_pil)
         arr_3 = img_to_array(v3_pil)
 
         enhancer = ImageEnhance.Contrast(v1_pil)
@@ -3875,11 +3909,42 @@ def predict():
                             norm_p[ci] *= 1.20
                     norm_p = norm_p / np.sum(norm_p) if np.sum(norm_p) > 0 else norm_p
 
+                    # Foliar coherence check (suppresses false-healthy / false-blight)
+                    try:
+                        ff = extract_foliar_pathology_features(raw_pil)
+                        has_lesions = (
+                            ff["necrosis_ratio"] >= 0.008
+                            or ff["lesion_count"] >= 3
+                            or ff["chlorosis_ratio"] >= 0.020
+                            or ff["rust_pustule_ratio"] >= 0.005
+                            or ff["white_mildew_ratio"] >= 0.010
+                        )
+                        clean_leaf = (
+                            ff["necrosis_ratio"] < 0.004
+                            and ff["lesion_count"] <= 1
+                            and ff["chlorosis_ratio"] < 0.015
+                            and ff["rust_pustule_ratio"] < 0.002
+                            and ff["white_mildew_ratio"] < 0.005
+                            and ff["healthy_green_ratio"] > 0.85
+                        )
+                        if has_lesions:
+                            for ci, gi in enumerate(ind_cands):
+                                if "healthy" in active_sub_classes[gi].lower():
+                                    norm_p[ci] *= 0.05
+                        elif clean_leaf:
+                            for ci, gi in enumerate(ind_cands):
+                                if "healthy" in active_sub_classes[gi].lower():
+                                    norm_p[ci] *= 6.0
+                        if np.sum(norm_p) > 0:
+                            norm_p = norm_p / np.sum(norm_p)
+                    except Exception:
+                        pass
+
                     best_ci = int(np.argmax(norm_p))
                     best_indian_global_idx = ind_cands[best_ci]
                     predicted_class = active_sub_classes[best_indian_global_idx]
                     raw_conf = float(norm_p[best_ci]) * 100.0
-                    confidence = min(98.0, max(78.0, raw_conf))
+                    confidence = min(98.5, raw_conf)
 
                     def _clean_sub_disease(raw_cls_name):
                         d_part = raw_cls_name.split("___")[-1]
