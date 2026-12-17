@@ -222,3 +222,28 @@
   font-size: 11px;
   color: #94a3b8;
 }
+
+body.dark-command .mv-modal {
+  background: #0f2017;
+  color: #e2e8f0;
+  border-color: rgba(74, 222, 128, 0.25);
+}
+
+body.dark-command .mv-header h3,
+body.dark-command .mv-section h4,
+body.dark-command .mv-kpi strong {
+  color: #f8fafc;
+}
+
+body.dark-command .mv-kpi,
+body.dark-command .mv-pipe-step {
+  background: #09150f;
+  border-color: rgba(74, 222, 128, 0.22);
+  color: #cbd5e1;
+}
+
+body.dark-command .mv-table th,
+body.dark-command .mv-table td {
+  color: #e2e8f0;
+  border-color: rgba(74, 222, 128, 0.16);
+}

@@ -2410,11 +2410,9 @@ useEffect(() => {
                   {loading ? (
                     <div className="ai-scan-overlay" role="status" aria-live="polite">
                       <div className="ai-laser-beam" />
-                      <div className="ai-pipeline-steps">
-                        <span className={scanStep >= 1 ? "done" : ""}>1. 4-View TTA</span>
-                        <span className={scanStep >= 2 ? "done" : ""}>2. MobileNetV2</span>
-                        <span className={scanStep >= 3 ? "done" : ""}>3. Grad-CAM XAI</span>
-                        <span className={scanStep >= 4 ? "done" : ""}>4. ICAR / ETL</span>
+                      <div className="scan-stage-status">
+                        <span className="scan-stage-dot" />
+                        <span>{loadingStage || "Analyzing leaf..."}</span>
                       </div>
                     </div>
                   ) : (

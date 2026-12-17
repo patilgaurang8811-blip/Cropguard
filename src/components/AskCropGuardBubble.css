@@ -172,3 +172,18 @@
     font-size: 20px;
   }
 }
+
+body.dark-command .ask-cg-drawer {
+  background: #0f2017;
+  border-color: rgba(74, 222, 128, 0.28);
+  color: #e2e8f0;
+}
+
+body.dark-command .ask-cg-messages {
+  background: #09150f;
+}
+
+body.dark-command .ask-msg.bot {
+  background: #13281d;
+  color: #e2e8f0;
+}

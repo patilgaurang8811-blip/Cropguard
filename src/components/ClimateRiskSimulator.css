@@ -296,3 +296,70 @@ body.dark-command .sim-bar-top {
 body.dark-command .sim-header p {
   color: #94a3b8;
 }
+
+body.dark-command .sim-controls,
+body.dark-command .sim-verdict-banner,
+body.dark-command .sim-advice-box {
+  background: #09150f;
+  border-color: rgba(74, 222, 128, 0.24);
+  color: #e2e8f0;
+}
+
+body.dark-command .sim-crop-picker label,
+body.dark-command .sim-select-group label,
+body.dark-command .sim-slider-group label {
+  color: #cbd5e1;
+}
+
+body.dark-command .sim-crop-picker select,
+body.dark-command .sim-select-group select {
+  background: #0f2017;
+  color: #f8fafc;
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+body.dark-command .sim-rain-btn {
+  background: #0f2017;
+  color: #e2e8f0;
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+body.dark-command .sim-rain-btn.active {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+body.dark-command .sim-slider-top,
+body.dark-command .sim-slider-top label,
+body.dark-command .sim-slider-top span,
+body.dark-command .sim-slider-top strong,
+body.dark-command .sim-bar-top span,
+body.dark-command .sim-bar-top strong,
+body.dark-command .sim-verdict-banner,
+body.dark-command .sim-verdict-banner span,
+body.dark-command .sim-verdict-banner strong,
+body.dark-command .sim-verdict-text,
+body.dark-command .sim-verdict-text span {
+  color: #f1f5f9 !important;
+}
+
+body.dark-command .sim-select-group select,
+body.dark-command .sim-crop-picker select {
+  background: #09150f !important;
+  color: #f8fafc !important;
+  border-color: rgba(74, 222, 128, 0.3) !important;
+}
+
+body.dark-command .sim-lbl-row,
+body.dark-command .sim-lbl-row span,
+body.dark-command .sim-lbl-row strong,
+body.dark-command .sim-rain-row > span,
+body.dark-command .sim-field label {
+  color: #f1f5f9 !important;
+}
+
+body.dark-command .sim-field select {
+  background: #0f2017 !important;
+  color: #f8fafc !important;
+  border-color: rgba(74, 222, 128, 0.3) !important;
+}

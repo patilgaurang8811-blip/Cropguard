@@ -6788,3 +6788,248 @@ body.dark-command .hero-card-meta strong {
 body.dark-command .hero-card-meta span {
   color: #cbd5e1;
 }
+
+/* =====================================================
+   DARK MODE CONTRAST & HEADING VISIBILITY FIXES
+   ===================================================== */
+body.dark-command h1,
+body.dark-command h2,
+body.dark-command h3,
+body.dark-command h4,
+body.dark-command h5,
+body.dark-command h6 {
+  color: #f8fafc;
+}
+
+body.dark-command .stats,
+body.dark-command .crops-showcase-section,
+body.dark-command .how-section,
+body.dark-command .detect-section,
+body.dark-command .about {
+  background: #07110c;
+  color: #e2e8f0;
+}
+
+body.dark-command .stat-item,
+body.dark-command .how-card,
+body.dark-command .detect-card,
+body.dark-command .upload-box,
+body.dark-command .image-selected,
+body.dark-command .crop-conditions,
+body.dark-command .about-card,
+body.dark-command .quick-sample-chip {
+  background: #0f2017 !important;
+  border-color: rgba(74, 222, 128, 0.22) !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-command .hero-description,
+body.dark-command .hero-trust span,
+body.dark-command .stat-item p,
+body.dark-command .how-card p,
+body.dark-command .upload-box p,
+body.dark-command .file-info,
+body.dark-command .leaf-guide-tip,
+body.dark-command .quick-samples-header small,
+body.dark-command .crop-avatar-name,
+body.dark-command .about p,
+body.dark-command .conditions-heading p,
+body.dark-command .condition-field label {
+  color: #cbd5e1 !important;
+}
+
+body.dark-command .hero-trust strong,
+body.dark-command .showcase-header h3,
+body.dark-command .sample-title,
+body.dark-command .selected-header h3,
+body.dark-command .conditions-heading h3 {
+  color: #f8fafc !important;
+}
+
+body.dark-command .secondary-button,
+body.dark-command .login-nav-button,
+body.dark-command .browse-button {
+  background: #13281d;
+  color: #f1f5f9;
+  border-color: rgba(74, 222, 128, 0.32);
+}
+
+body.dark-command .condition-field select,
+body.dark-command .condition-field input {
+  background: #09150f;
+  color: #f8fafc;
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+body.dark-command .non-plant-warning-card {
+  background: #2b1f0b;
+  border-color: #f59e0b;
+  color: #fef3c7;
+}
+
+body.dark-command .non-plant-copy strong {
+  color: #fde68a;
+}
+
+body.dark-command .non-plant-copy p {
+  color: #fef3c7;
+}
+
+/* =====================================================
+   SUBTLE, PURPOSEFUL AI MOTION (RESPECTS REDUCED MOTION)
+   ===================================================== */
+.nav-links a,
+.nav-menu-toggle,
+.primary-button,
+.secondary-button,
+.analyze-button,
+.quick-sample-chip,
+.crop-avatar-card {
+  transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.scan-preview-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.scan-active-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #22c55e, transparent);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.55);
+  animation: cgScanSweep 2.1s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.scan-stage-status {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.scan-stage-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+  animation: cgSubtlePulse 1.4s ease-in-out infinite;
+}
+
+body.dark-command .scan-stage-status {
+  background: rgba(22, 163, 74, 0.18);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #86efac;
+}
+
+@keyframes cgScanSweep {
+  0% { top: 6%; opacity: 0.2; }
+  50% { top: 90%; opacity: 0.9; }
+  100% { top: 6%; opacity: 0.2; }
+}
+
+@keyframes cgSubtlePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-active-line,
+  .scan-stage-dot,
+  .scan-line,
+  .ai-laser-beam,
+  .target-pulse-dot {
+    animation: none !important;
+  }
+
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Additional Dark Mode Fixes Found During Visual Audit */
+body.dark-command .how {
+  background: #07110c;
+  color: #e2e8f0;
+}
+
+body.dark-command .section-heading span,
+body.dark-command .section-heading.light span,
+body.dark-command .section-tag {
+  color: #86efac !important;
+  background: rgba(22, 163, 74, 0.16);
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  padding: 4px 12px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+body.dark-command .upload-container,
+body.dark-command .upload-wrapper,
+body.dark-command .live-weather-station-card,
+body.dark-command .about-features .feature {
+  background: #0f2017 !important;
+  border-color: rgba(74, 222, 128, 0.24) !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-command .live-weather-station-card h3,
+body.dark-command .live-weather-station-card h4,
+body.dark-command .live-weather-station-card strong,
+body.dark-command .about-features .feature h3,
+body.dark-command .upload-box h3 {
+  color: #f8fafc !important;
+}
+
+body.dark-command .live-weather-station-card p,
+body.dark-command .live-weather-station-card span,
+body.dark-command .about-features .feature p {
+  color: #cbd5e1 !important;
+}
+
+body.dark-command .secondary-button {
+  background: #132a1e;
+  color: #f8fafc;
+  border: 1px solid rgba(74, 222, 128, 0.4);
+}
+
+/* Upload Panel, Drop Zone & Weather Pills Dark Mode */
+body.dark-command .upload-panel,
+body.dark-command .drop-zone,
+body.dark-command .image-preview-container,
+body.dark-command .accuracy-badge-card {
+  background: #0f2017 !important;
+  border-color: rgba(74, 222, 128, 0.28) !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-command .panel-step-title,
+body.dark-command .drop-zone h3,
+body.dark-command .image-ready {
+  color: #f8fafc !important;
+}
+
+body.dark-command .drop-zone p,
+body.dark-command .drop-zone .file-info,
+body.dark-command .drop-zone .leaf-guide-tip,
+body.dark-command .quick-samples-header span {
+  color: #cbd5e1 !important;
+}
+
+body.dark-command .weather-chip-btn,
+body.dark-command .weather-toggle-btn {
+  background: #13281d !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(74, 222, 128, 0.28) !important;
+}
