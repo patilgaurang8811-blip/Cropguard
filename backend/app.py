@@ -664,6 +664,26 @@ if os.path.exists(INDIAN_CROPS_PATH) and os.path.exists(INDIAN_CLASSES_PATH):
     except Exception as e:
         print(f"Warning: Could not load Indian crops model: {e}")
 
+# ============================================================
+# PLANT-VS-NON-PLANT GATE MODEL (HARD-NEGATIVE TRAINED)
+# ============================================================
+
+PLANT_GATE_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "plant_gate_model.keras"
+)
+PLANT_GATE_THRESHOLD = 0.70
+plant_gate_model = None
+
+if os.path.exists(PLANT_GATE_PATH):
+    try:
+        print("Loading Plant-vs-Non-Plant Gate model...")
+        plant_gate_model = tf.keras.models.load_model(PLANT_GATE_PATH)
+        print("Plant Gate model loaded successfully!")
+    except Exception as e:
+        print(f"Warning: Could not load Plant Gate model: {e}")
+
 INDIAN_DISEASE_ALIASES = {
     "Rice___blast": "Rice___Leaf_blast",
     "Cotton___curl_virus": "Cotton___Leaf_curl_virus",
@@ -2290,6 +2310,15 @@ def validate_plant_image(raw_pil):
         return False, metrics, msg
     if foliage_pct < 3.0:
         return False, metrics, msg
+
+    # ML Plant-vs-Non-Plant Gate (catches creatures & greenery-background non-plants)
+    if plant_gate_model is not None:
+        gate_img = raw_pil.convert("RGB").resize((128, 128), Image.BILINEAR)
+        gate_arr = np.expand_dims(np.array(gate_img, dtype=np.float32), axis=0)
+        plant_prob = float(plant_gate_model.predict(gate_arr, verbose=0)[0][0])
+        metrics["plant_gate_prob"] = round(plant_prob, 4)
+        if plant_prob < PLANT_GATE_THRESHOLD:
+            return False, metrics, msg
 
     return True, metrics, None
 
