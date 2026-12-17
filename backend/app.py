@@ -712,6 +712,34 @@ if os.path.exists(REGIONAL_CROPS_PATH) and os.path.exists(REGIONAL_CLASSES_PATH)
     except Exception as e:
         print(f"Warning: Could not load Regional crops model: {e}")
 
+# ============================================================
+# RICE & WHEAT HIGH-RES (224x224) SPECIALIST MODEL
+# ============================================================
+
+RICE_WHEAT_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "rice_wheat_model.keras"
+)
+RICE_WHEAT_CLASSES_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "rice_wheat_classes.txt"
+)
+
+rice_wheat_model = None
+rice_wheat_classes = []
+
+if os.path.exists(RICE_WHEAT_PATH) and os.path.exists(RICE_WHEAT_CLASSES_PATH):
+    try:
+        print("Loading Rice & Wheat 224x224 MobileNetV2 specialist model...")
+        rice_wheat_model = tf.keras.models.load_model(RICE_WHEAT_PATH)
+        with open(RICE_WHEAT_CLASSES_PATH, "r") as f:
+            rice_wheat_classes = [line.strip() for line in f if line.strip()]
+        print(f"Rice & Wheat 224x224 model loaded successfully ({len(rice_wheat_classes)} classes)!")
+    except Exception as e:
+        print(f"Warning: Could not load Rice & Wheat 224x224 model: {e}")
+
 INDIAN_DISEASE_ALIASES = {
     "Rice___blast": "Rice___Leaf_blast",
     "Cotton___curl_virus": "Cotton___Leaf_curl_virus",
@@ -2301,7 +2329,7 @@ def login():
 # INDIAN AGRICULTURAL PATHOLOGY VISION & PRIOR ENGINE
 # ============================================================
 
-def smart_leaf_crop(raw_pil):
+def smart_leaf_crop(raw_pil, target_size=(128, 128)):
     """
     Uses Excess Green (ExG) + olive/chlorotic lamina detection to find the
     tight bounding box around the leaf, removing distracting field background.
@@ -2331,9 +2359,23 @@ def smart_leaf_crop(raw_pil):
             right = min(w, int((x_max + pad_x) * sx))
             bottom = min(h, int((y_max + pad_y) * sy))
             if (right - left) > 24 and (bottom - top) > 24:
-                return raw_pil.crop((left, top, right, bottom)).resize((128, 128), Image.BILINEAR)
+                return raw_pil.crop((left, top, right, bottom)).resize(target_size, Image.BILINEAR)
     crop_box = (int(w * 0.1), int(h * 0.1), int(w * 0.9), int(h * 0.9))
-    return raw_pil.crop(crop_box).resize((128, 128), Image.BILINEAR)
+    return raw_pil.crop(crop_box).resize(target_size, Image.BILINEAR)
+
+
+def build_tta_batch(raw_pil, temp_path, target_size=(128, 128)):
+    """Build 4-view TTA batch (base, flip, ExG leaf crop, 1.15x contrast) at target_size."""
+    v1_pil = load_img(temp_path, target_size=target_size, keep_aspect_ratio=True)
+    v2_pil = v1_pil.transpose(Image.FLIP_LEFT_RIGHT)
+    v3_pil = smart_leaf_crop(raw_pil, target_size=target_size)
+    v4_pil = ImageEnhance.Contrast(v1_pil).enhance(1.15)
+    return np.stack([
+        img_to_array(v1_pil),
+        img_to_array(v2_pil),
+        img_to_array(v3_pil),
+        img_to_array(v4_pil),
+    ], axis=0)
 
 
 def validate_plant_image(raw_pil):
@@ -3874,12 +3916,18 @@ def predict():
                 break
 
         if is_indian_crop:
-            indian_cnn_crops = {"Rice", "Cotton", "Wheat", "Mango", "Sugarcane"}
+            rw_cnn_crops = {"Rice", "Wheat"}
+            indian_cnn_crops = {"Cotton", "Mango", "Sugarcane"}
             regional_cnn_crops = {"Chilli", "Groundnut", "Onion"}
             active_sub_model = None
             active_sub_classes = []
+            sub_tta_batch = tta_batch
 
-            if canonical_indian_crop in indian_cnn_crops and indian_model is not None and indian_classes:
+            if canonical_indian_crop in rw_cnn_crops and rice_wheat_model is not None and rice_wheat_classes:
+                active_sub_model = rice_wheat_model
+                active_sub_classes = rice_wheat_classes
+                sub_tta_batch = build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+            elif canonical_indian_crop in (indian_cnn_crops | rw_cnn_crops) and indian_model is not None and indian_classes:
                 active_sub_model = indian_model
                 active_sub_classes = indian_classes
             elif canonical_indian_crop in regional_cnn_crops and regional_model is not None and regional_classes:
@@ -3894,7 +3942,7 @@ def predict():
                 ind_cands = [i for i, c in enumerate(active_sub_classes) if c.startswith(ind_prefix)]
                 if ind_cands:
                     used_indian_cnn = True
-                    ind_tta = active_sub_model.predict(tta_batch, verbose=0)
+                    ind_tta = active_sub_model.predict(sub_tta_batch, verbose=0)
                     ind_pred = np.mean(ind_tta, axis=0)
                     sub_p = ind_pred[ind_cands].copy()
                     p_sum = float(np.sum(sub_p))

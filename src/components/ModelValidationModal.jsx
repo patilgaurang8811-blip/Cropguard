@@ -55,8 +55,8 @@ export default function ModelValidationModal({ isOpen, onClose }) {
               </div>
               <div className="mv-pipe-arrow">→</div>
               <div className="mv-pipe-step">
-                <strong>2. Quad-Model MobileNetV2</strong>
-                <span>38-Class General + 42-Class Indian + 17-Class Regional (Chilli, Groundnut, Onion) + Tomato Specialist</span>
+                <strong>2. Multi-Model MobileNetV2</strong>
+                <span>38-Class General + 224×224 Rice &amp; Wheat (80.0%) + Indian + Regional (Chilli, Groundnut, Onion) + Tomato</span>
               </div>
               <div className="mv-pipe-arrow">→</div>
               <div className="mv-pipe-step">

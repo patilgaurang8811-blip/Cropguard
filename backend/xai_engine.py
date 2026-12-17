@@ -47,9 +47,13 @@ def generate_gradcam_analysis(model, pil_img: Image.Image, target_class_idx: int
             - layer_inspected: name of target convolution layer
     """
     try:
-        # 1. Prepare image tensor for model input (128x128)
+        # 1. Prepare image tensor for model input (128x128 or 224x224)
         orig_w, orig_h = pil_img.size
-        target_size = (128, 128)
+        in_shape = getattr(model, "input_shape", None)
+        if isinstance(in_shape, (list, tuple)) and len(in_shape) >= 3 and in_shape[1] and in_shape[2]:
+            target_size = (int(in_shape[1]), int(in_shape[2]))
+        else:
+            target_size = (128, 128)
         img_resized = pil_img.resize(target_size, Image.Resampling.BILINEAR)
         img_array = np.array(img_resized, dtype=np.float32)
 
