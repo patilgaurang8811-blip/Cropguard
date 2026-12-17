@@ -1619,3 +1619,45 @@ body.dark-command .view-btn {
   color: #86efac;
   border-color: rgba(74, 222, 128, 0.35);
 }
+
+/* Additional Dashboard Dark Mode Fixes (Table Rows, Charts & Badges) */
+body.dark-command .table {
+  background: #0f2017 !important;
+  border-color: rgba(74, 222, 128, 0.22) !important;
+}
+
+body.dark-command .table-row {
+  background: #0f2017 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-command .table-row span,
+body.dark-command .table-row strong {
+  color: #e2e8f0 !important;
+}
+
+body.dark-command .dash-donut-svg text {
+  fill: #f8fafc !important;
+}
+
+body.dark-command .dash-donut-legend,
+body.dark-command .dash-donut-legend span,
+body.dark-command .dash-donut-legend strong,
+body.dark-command .dash-bar-labels,
+body.dark-command .dash-bar-labels span,
+body.dark-command .dash-bar-labels strong,
+body.dark-command .dash-chart-sub {
+  color: #e2e8f0 !important;
+}
+
+body.dark-command .dash-bar-track {
+  background: #09150f !important;
+}
+
+body.dark-command .logo-badge,
+body.dark-command .dash-farm-badge,
+body.dark-command .dash-compare-badge {
+  background: #13281d !important;
+  color: #86efac !important;
+  border: 1px solid rgba(74, 222, 128, 0.35) !important;
+}
