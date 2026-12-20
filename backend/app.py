@@ -673,7 +673,8 @@ PLANT_GATE_PATH = os.path.join(
     "models",
     "plant_gate_model.keras"
 )
-PLANT_GATE_THRESHOLD = 0.70
+PLANT_GATE_THRESHOLD = 0.74
+PLANT_GATE_CENTER_THRESHOLD = 0.55
 plant_gate_model = None
 
 if os.path.exists(PLANT_GATE_PATH):
@@ -2448,7 +2449,8 @@ def apply_microclimate_priors(probs, labels, humidity=None, temperature=None, ra
 def validate_plant_image(raw_pil):
     """
     Pre-filters uploaded images before disease classification to reject
-    non-plant images (faces, indoor scenes, documents, everyday objects).
+    non-plant images (faces, animals, indoor scenes, documents, everyday objects,
+    and people/objects photographed in front of greenery).
     Returns (is_plant: bool, metrics: dict, reject_message: str | None)
     """
     img = raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR)
@@ -2464,7 +2466,8 @@ def validate_plant_image(raw_pil):
         (g >= r * 0.90) & (g > b * 1.12) & (exg > -12.0)
         & (brightness > 25.0) & (brightness < 235.0)
     )
-    foliage_pct = float(np.sum(green_core | olive_chlorotic)) / total_px * 100.0
+    foliage_mask = green_core | olive_chlorotic
+    foliage_pct = float(np.sum(foliage_mask)) / total_px * 100.0
 
     # Human skin-tone / portrait detection
     max_c = np.maximum(np.maximum(r, g), b)
@@ -2477,27 +2480,53 @@ def validate_plant_image(raw_pil):
     )
     skin_pct = float(np.sum(skin_mask)) / total_px * 100.0
 
+    # Blue-dominant artificial/sky/water check
+    blue_mask = (b > r * 1.15) & (b > g * 1.08) & (brightness > 45.0)
+    blue_pct = float(np.sum(blue_mask)) / total_px * 100.0
+
+    # Center-subject (55% inner box) skin vs. foliage check (catches outdoor portraits/pets)
+    c_start, c_end = 50, 174
+    center_px = float((c_end - c_start) ** 2)
+    center_foliage_pct = float(np.sum(foliage_mask[c_start:c_end, c_start:c_end])) / center_px * 100.0
+    center_skin_pct = float(np.sum(skin_mask[c_start:c_end, c_start:c_end])) / center_px * 100.0
+
     metrics = {
         "foliage_pct": round(foliage_pct, 2),
+        "center_foliage_pct": round(center_foliage_pct, 2),
         "skin_pct": round(skin_pct, 2),
+        "center_skin_pct": round(center_skin_pct, 2),
+        "blue_pct": round(blue_pct, 2),
     }
     msg = (
         "This image doesn't appear to show a plant or crop. "
         "Please upload a clear photo of a plant leaf or affected crop."
     )
 
-    if skin_pct > 25.0 and foliage_pct < 8.0:
+    if center_skin_pct > 20.0 and center_foliage_pct < 25.0:
+        return False, metrics, msg
+    if skin_pct > 25.0 and foliage_pct < 12.0:
+        return False, metrics, msg
+    if blue_pct > 45.0 and foliage_pct < 12.0:
         return False, metrics, msg
     if foliage_pct < 3.0:
         return False, metrics, msg
 
-    # ML Plant-vs-Non-Plant Gate (catches creatures & greenery-background non-plants)
+    # 3-View ML Plant-vs-Non-Plant Gate (full + flip + 55% center subject)
     if plant_gate_model is not None:
-        gate_img = raw_pil.convert("RGB").resize((128, 128), Image.BILINEAR)
-        gate_arr = np.expand_dims(np.array(gate_img, dtype=np.float32), axis=0)
-        plant_prob = float(plant_gate_model.predict(gate_arr, verbose=0)[0][0])
+        gate_full = raw_pil.convert("RGB").resize((128, 128), Image.BILINEAR)
+        gate_flip = gate_full.transpose(Image.FLIP_LEFT_RIGHT)
+        gate_center = _center_patch_crop(raw_pil, scale=0.55, target_size=(128, 128))
+        gate_batch = np.stack([
+            np.array(gate_full, dtype=np.float32),
+            np.array(gate_flip, dtype=np.float32),
+            np.array(gate_center, dtype=np.float32),
+        ], axis=0)
+        gate_preds = plant_gate_model.predict(gate_batch, verbose=0).reshape(-1)
+        p_full, p_flip, p_center = float(gate_preds[0]), float(gate_preds[1]), float(gate_preds[2])
+        plant_prob = 0.40 * p_full + 0.20 * p_flip + 0.40 * p_center
         metrics["plant_gate_prob"] = round(plant_prob, 4)
-        if plant_prob < PLANT_GATE_THRESHOLD:
+        metrics["plant_gate_center_prob"] = round(p_center, 4)
+        if plant_prob < PLANT_GATE_THRESHOLD or p_center < PLANT_GATE_CENTER_THRESHOLD:
             return False, metrics, msg
 
     return True, metrics, None
