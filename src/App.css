@@ -8004,3 +8004,44 @@ body.dark-command .alt-name {
 body.dark-command .alt-pct {
   color: #86efac !important;
 }
+
+/* Clear, Readable Remove Image Button */
+.remove-button {
+  width: auto !important;
+  min-width: 88px;
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border: 1px solid #fecaca !important;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.remove-button:hover {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  border-color: #f87171 !important;
+  transform: translateY(-1px);
+}
+
+body.dark-command .remove-button {
+  background: #3b181d !important;
+  color: #fecdd3 !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+}
+
+body.dark-command .remove-button:hover {
+  background: #4c1d24 !important;
+  color: #ffffff !important;
+  border-color: rgba(248, 113, 113, 0.72) !important;
+}
