@@ -3937,8 +3937,9 @@ def predict():
 
             used_indian_cnn = False
             best_indian_global_idx = None
+            use_indian_sub_cnn = os.environ.get("CROPGUARD_INDIAN_CNN", "0") == "1"
 
-            if active_sub_model is not None and active_sub_classes:
+            if use_indian_sub_cnn and active_sub_model is not None and active_sub_classes:
                 ind_prefix = f"{canonical_indian_crop}___"
                 ind_cands = [i for i, c in enumerate(active_sub_classes) if c.startswith(ind_prefix)]
                 if ind_cands:
