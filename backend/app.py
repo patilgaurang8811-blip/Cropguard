@@ -2341,8 +2341,10 @@ def smart_leaf_crop(raw_pil, target_size=(128, 128)):
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
     exg = 2.0 * g - r - b
     bright = (r + g + b) / 3.0
-    leaf_mask = ((g > r * 0.98) & (g > b * 1.04) & (exg > 2.0)) | (
-        (g >= r * 0.90) & (g > b * 1.12) & (bright > 25.0) & (bright < 235.0)
+    leaf_mask = (
+        ((g > r * 0.98) & (g > b * 1.04) & (exg > 2.0))
+        | ((g >= r * 0.90) & (g > b * 1.12) & (bright > 25.0) & (bright < 235.0))
+        | ((r > b * 1.18) & (r >= g * 0.85) & (bright > 25.0) & (bright < 215.0))
     )
     ys, xs = np.where(leaf_mask)
     if len(xs) >= 150:
@@ -2364,18 +2366,83 @@ def smart_leaf_crop(raw_pil, target_size=(128, 128)):
     return raw_pil.crop(crop_box).resize(target_size, Image.BILINEAR)
 
 
+def _center_patch_crop(raw_pil, scale=0.62, target_size=(128, 128)):
+    """Zoomed center-patch crop to preserve fine fungal/bacterial lesion texture."""
+    w, h = raw_pil.size
+    margin_x = int(w * (1.0 - scale) * 0.5)
+    margin_y = int(h * (1.0 - scale) * 0.5)
+    box = (margin_x, margin_y, max(margin_x + 1, w - margin_x), max(margin_y + 1, h - margin_y))
+    return raw_pil.crop(box).resize(target_size, Image.BILINEAR)
+
+
 def build_tta_batch(raw_pil, temp_path, target_size=(128, 128)):
-    """Build 4-view TTA batch (base, flip, ExG leaf crop, 1.15x contrast) at target_size."""
+    """
+    Build 6-view multi-scale TTA batch:
+    1. Base aspect-preserving view
+    2. Horizontal flip
+    3. ExG + lesion leaf-tight crop
+    4. 1.15x contrast-enhanced view
+    5. 62% center lesion-zoom patch
+    6. Flipped ExG leaf-tight crop
+    """
     v1_pil = load_img(temp_path, target_size=target_size, keep_aspect_ratio=True)
     v2_pil = v1_pil.transpose(Image.FLIP_LEFT_RIGHT)
     v3_pil = smart_leaf_crop(raw_pil, target_size=target_size)
     v4_pil = ImageEnhance.Contrast(v1_pil).enhance(1.15)
+    v5_pil = _center_patch_crop(raw_pil, scale=0.62, target_size=target_size)
+    v6_pil = v3_pil.transpose(Image.FLIP_LEFT_RIGHT)
     return np.stack([
         img_to_array(v1_pil),
         img_to_array(v2_pil),
         img_to_array(v3_pil),
         img_to_array(v4_pil),
+        img_to_array(v5_pil),
+        img_to_array(v6_pil),
     ], axis=0)
+
+
+_TTA_WEIGHTS_6 = np.array([0.25, 0.15, 0.25, 0.10, 0.15, 0.10], dtype=np.float32)
+
+
+def weighted_tta_mean(tta_preds):
+    """Weighted average across TTA views (falls back to uniform mean if batch size differs)."""
+    if len(tta_preds) == len(_TTA_WEIGHTS_6):
+        return np.average(tta_preds, axis=0, weights=_TTA_WEIGHTS_6)
+    return np.mean(tta_preds, axis=0)
+
+
+def apply_microclimate_priors(probs, labels, humidity=None, temperature=None, rainfall=None, soil_moisture=None):
+    """Gently align class probabilities with field microclimate (wet-fungal vs. hot-dry pest/viral)."""
+    out = np.array(probs, dtype=np.float64, copy=True)
+    try:
+        hum_v = float(humidity) if humidity not in (None, "") else None
+    except (TypeError, ValueError):
+        hum_v = None
+    try:
+        temp_v = float(temperature) if temperature not in (None, "") else None
+    except (TypeError, ValueError):
+        temp_v = None
+
+    is_wet = (rainfall == "High" or soil_moisture == "Wet" or (hum_v is not None and hum_v >= 78))
+    is_hot_dry = (
+        (soil_moisture == "Dry" and (temp_v is None or temp_v >= 28))
+        or (temp_v is not None and temp_v >= 32 and (hum_v is None or hum_v <= 48))
+    )
+
+    wet_kw = ("blight", "blast", "mildew", "rot", "rust", "anthracnose", "anthracnos", "septoria", "blotch", "spot", "scab", "mold", "mould")
+    dry_kw = ("mite", "whitefly", "curl", "mosaic", "yellow", "aphid", "thrips", "powdery")
+
+    for i, lbl in enumerate(labels):
+        cl = lbl.lower()
+        if "healthy" in cl:
+            continue
+        if is_wet and any(k in cl for k in wet_kw):
+            out[i] *= 1.20
+        elif is_hot_dry and any(k in cl for k in dry_kw):
+            out[i] *= 1.18
+
+    total = float(np.sum(out))
+    return (out / total) if total > 0 else out
 
 
 def validate_plant_image(raw_pil):
@@ -3863,29 +3930,11 @@ def predict():
                 "message": non_plant_msg
             }), 422
 
-        v1_pil = load_img(
-            temp_path,
-            target_size=(128, 128),
-            keep_aspect_ratio=True
-        )
-        arr_1 = img_to_array(v1_pil)
+        tta_batch = build_tta_batch(raw_pil, temp_path, target_size=(128, 128))
 
-        v2_pil = v1_pil.transpose(Image.FLIP_LEFT_RIGHT)
-        arr_2 = img_to_array(v2_pil)
-
-        # Smart ExG leaf-tight crop (reduces background soil/sky clutter)
-        v3_pil = smart_leaf_crop(raw_pil)
-        arr_3 = img_to_array(v3_pil)
-
-        enhancer = ImageEnhance.Contrast(v1_pil)
-        v4_pil = enhancer.enhance(1.15)
-        arr_4 = img_to_array(v4_pil)
-
-        tta_batch = np.stack([arr_1, arr_2, arr_3, arr_4], axis=0)
-
-        # Base model inference across all 4 views (averaged)
+        # Base model inference across all 6 multi-scale TTA views (weighted)
         tta_preds = model.predict(tta_batch, verbose=0)
-        prediction = np.mean(tta_preds, axis=0)
+        prediction = weighted_tta_mean(tta_preds)
 
         # OOD guard for green-tinted non-plant scenes (e.g., green shirt portrait / green wall)
         raw_max_prob = float(np.max(prediction))
@@ -3943,19 +3992,20 @@ def predict():
                 if ind_cands:
                     used_indian_cnn = True
                     ind_tta = active_sub_model.predict(sub_tta_batch, verbose=0)
-                    ind_pred = np.mean(ind_tta, axis=0)
+                    ind_pred = weighted_tta_mean(ind_tta)
                     sub_p = ind_pred[ind_cands].copy()
                     p_sum = float(np.sum(sub_p))
                     norm_p = sub_p / p_sum if p_sum > 0 else sub_p
 
-                    # Light microclimate prior alignment
-                    hum_v = float(humidity) if humidity and str(humidity).replace(".", "", 1).isdigit() else None
-                    is_wet = (rainfall == "High" or soil_moisture == "Wet" or (hum_v is not None and hum_v >= 80))
-                    for ci, gi in enumerate(ind_cands):
-                        cl = active_sub_classes[gi].lower()
-                        if is_wet and any(w in cl for w in ["blight", "blast", "mildew", "rot", "rust", "anthracnose", "anthracnos", "septoria", "blotch", "spot"]):
-                            norm_p[ci] *= 1.20
-                    norm_p = norm_p / np.sum(norm_p) if np.sum(norm_p) > 0 else norm_p
+                    # Microclimate prior alignment (wet-fungal + hot-dry pest/viral)
+                    norm_p = apply_microclimate_priors(
+                        norm_p,
+                        [active_sub_classes[gi] for gi in ind_cands],
+                        humidity=humidity,
+                        temperature=temperature,
+                        rainfall=rainfall,
+                        soil_moisture=soil_moisture,
+                    )
 
                     # Foliar coherence check (suppresses false-healthy / false-blight)
                     try:
@@ -4145,7 +4195,7 @@ def predict():
         if crop_prefix == "Tomato___" and tomato_model is not None:
             try:
                 v4_preds = tomato_model.predict(tta_batch, verbose=0)
-                v4_pred = np.mean(v4_preds, axis=0)
+                v4_pred = weighted_tta_mean(v4_preds)
                 v4_to_v5_map = {
                     "early_blight": "Tomato___Early_blight",
                     "late_blight": "Tomato___Late_blight",
@@ -4298,6 +4348,19 @@ def predict():
             is_physically_clean = False
             has_physical_lesions = False
 
+        # Microclimate tie-breaking when top-2 candidates are close
+        if len(norm_probs) > 1:
+            top2_vals = np.sort(norm_probs)[-2:]
+            if float(top2_vals[1] - top2_vals[0]) < 0.15:
+                norm_probs = apply_microclimate_priors(
+                    norm_probs,
+                    [class_names[i] for i in candidate_indices],
+                    humidity=humidity,
+                    temperature=temperature,
+                    rainfall=rainfall,
+                    soil_moisture=soil_moisture,
+                )
+
         best_cand_idx = int(np.argmax(norm_probs))
         predicted_index = candidate_indices[best_cand_idx]
         raw_conf = float(norm_probs[best_cand_idx]) * 100
@@ -4331,9 +4394,9 @@ def predict():
         if len(sorted_cand_indices) > 1:
             second_cand_idx = sorted_cand_indices[1]
             second_prob = float(norm_probs[second_cand_idx]) * 100
-            margin = confidence - second_prob
+            margin = raw_conf - second_prob
 
-            if confidence < 45.0 or margin < 12.0:
+            if raw_conf < 45.0 or margin < 12.0:
                 first_disease = class_names[predicted_index].split("___")[-1].replace("_", " ")
                 second_disease = class_names[candidate_indices[second_cand_idx]].split("___")[-1].replace("_", " ")
                 ambiguity_note = (
