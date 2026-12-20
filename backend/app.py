@@ -673,8 +673,7 @@ PLANT_GATE_PATH = os.path.join(
     "models",
     "plant_gate_model.keras"
 )
-PLANT_GATE_THRESHOLD = 0.74
-PLANT_GATE_CENTER_THRESHOLD = 0.55
+PLANT_GATE_THRESHOLD = 0.70
 plant_gate_model = None
 
 if os.path.exists(PLANT_GATE_PATH):
@@ -684,19 +683,6 @@ if os.path.exists(PLANT_GATE_PATH):
         print("Plant Gate model loaded successfully!")
     except Exception as e:
         print(f"Warning: Could not load Plant Gate model: {e}")
-
-imagenet_gate_model = None
-try:
-    from tensorflow.keras.applications.mobilenet_v2 import (
-        MobileNetV2 as _IN_MobileNetV2,
-        preprocess_input as _in_preprocess,
-        decode_predictions as _in_decode,
-    )
-    print("Loading ImageNet MobileNetV2 OOD/Animal Gate...")
-    imagenet_gate_model = _IN_MobileNetV2(weights="imagenet")
-    print("ImageNet OOD/Animal Gate loaded successfully!")
-except Exception as e:
-    print(f"Warning: Could not load ImageNet OOD Gate: {e}")
 
 # ============================================================
 # REGIONAL CROPS SPECIALIST MODEL (CHILLI, GROUNDNUT, ONION)
@@ -2355,10 +2341,8 @@ def smart_leaf_crop(raw_pil, target_size=(128, 128)):
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
     exg = 2.0 * g - r - b
     bright = (r + g + b) / 3.0
-    leaf_mask = (
-        ((g > r * 0.98) & (g > b * 1.04) & (exg > 2.0))
-        | ((g >= r * 0.90) & (g > b * 1.12) & (bright > 25.0) & (bright < 235.0))
-        | ((r > b * 1.18) & (r >= g * 0.85) & (bright > 25.0) & (bright < 215.0))
+    leaf_mask = ((g > r * 0.98) & (g > b * 1.04) & (exg > 2.0)) | (
+        (g >= r * 0.90) & (g > b * 1.12) & (bright > 25.0) & (bright < 235.0)
     )
     ys, xs = np.where(leaf_mask)
     if len(xs) >= 150:
@@ -2380,95 +2364,27 @@ def smart_leaf_crop(raw_pil, target_size=(128, 128)):
     return raw_pil.crop(crop_box).resize(target_size, Image.BILINEAR)
 
 
-def _center_patch_crop(raw_pil, scale=0.62, target_size=(128, 128)):
-    """Zoomed center-patch crop to preserve fine fungal/bacterial lesion texture."""
-    rgb_pil = raw_pil.convert("RGB")
-    w, h = rgb_pil.size
-    margin_x = int(w * (1.0 - scale) * 0.5)
-    margin_y = int(h * (1.0 - scale) * 0.5)
-    box = (margin_x, margin_y, max(margin_x + 1, w - margin_x), max(margin_y + 1, h - margin_y))
-    return rgb_pil.crop(box).resize(target_size, Image.BILINEAR)
-
-
 def build_tta_batch(raw_pil, temp_path, target_size=(128, 128)):
-    """
-    Build 6-view multi-scale TTA batch:
-    1. Base aspect-preserving view
-    2. Horizontal flip
-    3. ExG + lesion leaf-tight crop
-    4. 1.15x contrast-enhanced view
-    5. 62% center lesion-zoom patch
-    6. Flipped ExG leaf-tight crop
-    """
+    """Build 4-view TTA batch (base, flip, ExG leaf crop, 1.15x contrast) at target_size."""
     v1_pil = load_img(temp_path, target_size=target_size, keep_aspect_ratio=True)
     v2_pil = v1_pil.transpose(Image.FLIP_LEFT_RIGHT)
     v3_pil = smart_leaf_crop(raw_pil, target_size=target_size)
     v4_pil = ImageEnhance.Contrast(v1_pil).enhance(1.15)
-    v5_pil = _center_patch_crop(raw_pil, scale=0.62, target_size=target_size)
-    v6_pil = v3_pil.transpose(Image.FLIP_LEFT_RIGHT)
     return np.stack([
         img_to_array(v1_pil),
         img_to_array(v2_pil),
         img_to_array(v3_pil),
         img_to_array(v4_pil),
-        img_to_array(v5_pil),
-        img_to_array(v6_pil),
     ], axis=0)
-
-
-_TTA_WEIGHTS_6 = np.array([0.25, 0.15, 0.25, 0.10, 0.15, 0.10], dtype=np.float32)
-
-
-def weighted_tta_mean(tta_preds):
-    """Weighted average across TTA views (falls back to uniform mean if batch size differs)."""
-    if len(tta_preds) == len(_TTA_WEIGHTS_6):
-        return np.average(tta_preds, axis=0, weights=_TTA_WEIGHTS_6)
-    return np.mean(tta_preds, axis=0)
-
-
-def apply_microclimate_priors(probs, labels, humidity=None, temperature=None, rainfall=None, soil_moisture=None):
-    """Gently align class probabilities with field microclimate (wet-fungal vs. hot-dry pest/viral)."""
-    out = np.array(probs, dtype=np.float64, copy=True)
-    try:
-        hum_v = float(humidity) if humidity not in (None, "") else None
-    except (TypeError, ValueError):
-        hum_v = None
-    try:
-        temp_v = float(temperature) if temperature not in (None, "") else None
-    except (TypeError, ValueError):
-        temp_v = None
-
-    is_wet = (rainfall == "High" or soil_moisture == "Wet" or (hum_v is not None and hum_v >= 78))
-    is_hot_dry = (
-        (soil_moisture == "Dry" and (temp_v is None or temp_v >= 28))
-        or (temp_v is not None and temp_v >= 32 and (hum_v is None or hum_v <= 48))
-    )
-
-    wet_kw = ("blight", "blast", "mildew", "rot", "rust", "anthracnose", "anthracnos", "septoria", "blotch", "spot", "scab", "mold", "mould")
-    dry_kw = ("mite", "whitefly", "curl", "mosaic", "yellow", "aphid", "thrips", "powdery")
-
-    for i, lbl in enumerate(labels):
-        cl = lbl.lower()
-        if "healthy" in cl:
-            continue
-        if is_wet and any(k in cl for k in wet_kw):
-            out[i] *= 1.20
-        elif is_hot_dry and any(k in cl for k in dry_kw):
-            out[i] *= 1.18
-
-    total = float(np.sum(out))
-    return (out / total) if total > 0 else out
 
 
 def validate_plant_image(raw_pil):
     """
     Pre-filters uploaded images before disease classification to reject
-    non-plant images (faces, animals, indoor scenes, documents, everyday objects,
-    and people/objects photographed in front of greenery).
+    non-plant images (faces, indoor scenes, documents, everyday objects).
     Returns (is_plant: bool, metrics: dict, reject_message: str | None)
     """
-    rgb_pil = raw_pil.convert("RGB")
-    img = rgb_pil.resize((224, 224), Image.BILINEAR)
+    img = raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR)
     arr = np.array(img, dtype=np.float32)
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
     total_px = float(arr.shape[0] * arr.shape[1])
@@ -2481,8 +2397,7 @@ def validate_plant_image(raw_pil):
         (g >= r * 0.90) & (g > b * 1.12) & (exg > -12.0)
         & (brightness > 25.0) & (brightness < 235.0)
     )
-    foliage_mask = green_core | olive_chlorotic
-    foliage_pct = float(np.sum(foliage_mask)) / total_px * 100.0
+    foliage_pct = float(np.sum(green_core | olive_chlorotic)) / total_px * 100.0
 
     # Human skin-tone / portrait detection
     max_c = np.maximum(np.maximum(r, g), b)
@@ -2495,87 +2410,27 @@ def validate_plant_image(raw_pil):
     )
     skin_pct = float(np.sum(skin_mask)) / total_px * 100.0
 
-    # Blue-dominant artificial/sky/water check
-    blue_mask = (b > r * 1.15) & (b > g * 1.08) & (brightness > 45.0)
-    blue_pct = float(np.sum(blue_mask)) / total_px * 100.0
-
-    # Center-subject (55% inner box) skin vs. foliage check (catches outdoor portraits/pets)
-    c_start, c_end = 50, 174
-    center_px = float((c_end - c_start) ** 2)
-    center_foliage_pct = float(np.sum(foliage_mask[c_start:c_end, c_start:c_end])) / center_px * 100.0
-    center_skin_pct = float(np.sum(skin_mask[c_start:c_end, c_start:c_end])) / center_px * 100.0
-
     metrics = {
         "foliage_pct": round(foliage_pct, 2),
-        "center_foliage_pct": round(center_foliage_pct, 2),
         "skin_pct": round(skin_pct, 2),
-        "center_skin_pct": round(center_skin_pct, 2),
-        "blue_pct": round(blue_pct, 2),
     }
     msg = (
         "This image doesn't appear to show a plant or crop. "
         "Please upload a clear photo of a plant leaf or affected crop."
     )
 
-    if center_skin_pct > 20.0 and center_foliage_pct < 25.0:
-        return False, metrics, msg
-    if skin_pct > 25.0 and foliage_pct < 12.0:
-        return False, metrics, msg
-    if blue_pct > 45.0 and foliage_pct < 12.0:
+    if skin_pct > 25.0 and foliage_pct < 8.0:
         return False, metrics, msg
     if foliage_pct < 3.0:
         return False, metrics, msg
 
-    # 3-View ML Plant-vs-Non-Plant Gate (full + flip + 55% center subject)
+    # ML Plant-vs-Non-Plant Gate (catches creatures & greenery-background non-plants)
     if plant_gate_model is not None:
-        gate_full = rgb_pil.resize((128, 128), Image.BILINEAR)
-        gate_flip = gate_full.transpose(Image.FLIP_LEFT_RIGHT)
-        gate_center = _center_patch_crop(rgb_pil, scale=0.55, target_size=(128, 128))
-        gate_batch = np.stack([
-            np.array(gate_full, dtype=np.float32),
-            np.array(gate_flip, dtype=np.float32),
-            np.array(gate_center, dtype=np.float32),
-        ], axis=0)
-        gate_preds = plant_gate_model.predict(gate_batch, verbose=0).reshape(-1)
-        p_full, p_flip, p_center = float(gate_preds[0]), float(gate_preds[1]), float(gate_preds[2])
-        plant_prob = 0.40 * p_full + 0.20 * p_flip + 0.40 * p_center
+        gate_img = raw_pil.convert("RGB").resize((128, 128), Image.BILINEAR)
+        gate_arr = np.expand_dims(np.array(gate_img, dtype=np.float32), axis=0)
+        plant_prob = float(plant_gate_model.predict(gate_arr, verbose=0)[0][0])
         metrics["plant_gate_prob"] = round(plant_prob, 4)
-        metrics["plant_gate_center_prob"] = round(p_center, 4)
-        if plant_prob < PLANT_GATE_THRESHOLD or p_center < PLANT_GATE_CENTER_THRESHOLD:
-            return False, metrics, msg
-
-    # ImageNet 1000-class Animal/Cartoon/Object OOD Gate
-    # Skip when our trained Plant Gate + center foliage strongly confirm a real leaf,
-    # and exclude amphibians/reptiles (indices 25..68) which ImageNet confuses with spotted green leaves.
-    strong_plant_confirmed = (
-        plant_gate_model is not None
-        and metrics.get("plant_gate_prob", 0.0) >= 0.94
-        and metrics.get("plant_gate_center_prob", 0.0) >= 0.94
-        and center_foliage_pct >= 45.0
-    )
-    if imagenet_gate_model is not None and not strong_plant_confirmed:
-        in_img = rgb_pil.resize((224, 224), Image.BILINEAR)
-        in_arr = _in_preprocess(np.expand_dims(np.array(in_img, dtype=np.float32), axis=0))
-        in_probs = imagenet_gate_model.predict(in_arr, verbose=0)[0]
-        # Birds & mammals (80..299, 330..397) + fish (0..24); excludes green-leaf lookalikes (frogs/chameleons 25..68)
-        animal_prob = float(np.sum(in_probs[0:25]) + np.sum(in_probs[80:300]) + np.sum(in_probs[330:398]))
-        top_code, top_label, top_score = _in_decode(np.expand_dims(in_probs, 0), top=1)[0][0]
-        top_score_f = float(top_score)
-        metrics["imagenet_animal_prob"] = round(animal_prob, 4)
-        metrics["imagenet_top"] = f"{top_label}:{round(top_score_f, 3)}"
-        if animal_prob >= 0.35:
-            return False, metrics, msg
-
-        plant_imagenet_kw = (
-            "cabbage", "broccoli", "cauliflower", "zucchini", "cucumber", "artichoke",
-            "pepper", "strawberry", "apple", "orange", "lemon", "fig", "pineapple",
-            "banana", "jackfruit", "pomegranate", "corn", "ear", "rapeseed", "daisy",
-            "cardoon", "mushroom", "agaric", "bolete", "greenhouse", "acorn", "hip",
-            "buckeye", "hay", "squash", "pumpkin", "potato", "tomato", "grape",
-            "leaf", "tree", "valley", "lakeside", "meadow",
-        )
-        is_plant_imagenet = any(k in top_label.lower() for k in plant_imagenet_kw)
-        if top_score_f >= 0.48 and not is_plant_imagenet:
+        if plant_prob < PLANT_GATE_THRESHOLD:
             return False, metrics, msg
 
     return True, metrics, None
@@ -2586,8 +2441,7 @@ def extract_foliar_pathology_features(raw_pil):
     Extracts morphological, chromatic, and topological foliar pathology features
     from leaf imagery, isolating leaf lamina from background/table artifacts.
     """
-    rgb_pil = raw_pil.convert("RGB")
-    img = rgb_pil.resize((224, 224), Image.BILINEAR)
+    img = raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR)
     arr = np.array(img, dtype=np.float32)
     h, w, _ = arr.shape
     total_px = float(h * w)
@@ -4009,11 +3863,29 @@ def predict():
                 "message": non_plant_msg
             }), 422
 
-        tta_batch = build_tta_batch(raw_pil, temp_path, target_size=(128, 128))
+        v1_pil = load_img(
+            temp_path,
+            target_size=(128, 128),
+            keep_aspect_ratio=True
+        )
+        arr_1 = img_to_array(v1_pil)
 
-        # Base model inference across all 6 multi-scale TTA views (weighted)
+        v2_pil = v1_pil.transpose(Image.FLIP_LEFT_RIGHT)
+        arr_2 = img_to_array(v2_pil)
+
+        # Smart ExG leaf-tight crop (reduces background soil/sky clutter)
+        v3_pil = smart_leaf_crop(raw_pil)
+        arr_3 = img_to_array(v3_pil)
+
+        enhancer = ImageEnhance.Contrast(v1_pil)
+        v4_pil = enhancer.enhance(1.15)
+        arr_4 = img_to_array(v4_pil)
+
+        tta_batch = np.stack([arr_1, arr_2, arr_3, arr_4], axis=0)
+
+        # Base model inference across all 4 views (averaged)
         tta_preds = model.predict(tta_batch, verbose=0)
-        prediction = weighted_tta_mean(tta_preds)
+        prediction = np.mean(tta_preds, axis=0)
 
         # OOD guard for green-tinted non-plant scenes (e.g., green shirt portrait / green wall)
         raw_max_prob = float(np.max(prediction))
@@ -4071,20 +3943,19 @@ def predict():
                 if ind_cands:
                     used_indian_cnn = True
                     ind_tta = active_sub_model.predict(sub_tta_batch, verbose=0)
-                    ind_pred = weighted_tta_mean(ind_tta)
+                    ind_pred = np.mean(ind_tta, axis=0)
                     sub_p = ind_pred[ind_cands].copy()
                     p_sum = float(np.sum(sub_p))
                     norm_p = sub_p / p_sum if p_sum > 0 else sub_p
 
-                    # Microclimate prior alignment (wet-fungal + hot-dry pest/viral)
-                    norm_p = apply_microclimate_priors(
-                        norm_p,
-                        [active_sub_classes[gi] for gi in ind_cands],
-                        humidity=humidity,
-                        temperature=temperature,
-                        rainfall=rainfall,
-                        soil_moisture=soil_moisture,
-                    )
+                    # Light microclimate prior alignment
+                    hum_v = float(humidity) if humidity and str(humidity).replace(".", "", 1).isdigit() else None
+                    is_wet = (rainfall == "High" or soil_moisture == "Wet" or (hum_v is not None and hum_v >= 80))
+                    for ci, gi in enumerate(ind_cands):
+                        cl = active_sub_classes[gi].lower()
+                        if is_wet and any(w in cl for w in ["blight", "blast", "mildew", "rot", "rust", "anthracnose", "anthracnos", "septoria", "blotch", "spot"]):
+                            norm_p[ci] *= 1.20
+                    norm_p = norm_p / np.sum(norm_p) if np.sum(norm_p) > 0 else norm_p
 
                     # Foliar coherence check (suppresses false-healthy / false-blight)
                     try:
@@ -4274,7 +4145,7 @@ def predict():
         if crop_prefix == "Tomato___" and tomato_model is not None:
             try:
                 v4_preds = tomato_model.predict(tta_batch, verbose=0)
-                v4_pred = weighted_tta_mean(v4_preds)
+                v4_pred = np.mean(v4_preds, axis=0)
                 v4_to_v5_map = {
                     "early_blight": "Tomato___Early_blight",
                     "late_blight": "Tomato___Late_blight",
@@ -4427,19 +4298,6 @@ def predict():
             is_physically_clean = False
             has_physical_lesions = False
 
-        # Microclimate tie-breaking when top-2 candidates are close
-        if len(norm_probs) > 1:
-            top2_vals = np.sort(norm_probs)[-2:]
-            if float(top2_vals[1] - top2_vals[0]) < 0.15:
-                norm_probs = apply_microclimate_priors(
-                    norm_probs,
-                    [class_names[i] for i in candidate_indices],
-                    humidity=humidity,
-                    temperature=temperature,
-                    rainfall=rainfall,
-                    soil_moisture=soil_moisture,
-                )
-
         best_cand_idx = int(np.argmax(norm_probs))
         predicted_index = candidate_indices[best_cand_idx]
         raw_conf = float(norm_probs[best_cand_idx]) * 100
@@ -4473,9 +4331,9 @@ def predict():
         if len(sorted_cand_indices) > 1:
             second_cand_idx = sorted_cand_indices[1]
             second_prob = float(norm_probs[second_cand_idx]) * 100
-            margin = raw_conf - second_prob
+            margin = confidence - second_prob
 
-            if raw_conf < 45.0 or margin < 12.0:
+            if confidence < 45.0 or margin < 12.0:
                 first_disease = class_names[predicted_index].split("___")[-1].replace("_", " ")
                 second_disease = class_names[candidate_indices[second_cand_idx]].split("___")[-1].replace("_", " ")
                 ambiguity_note = (
