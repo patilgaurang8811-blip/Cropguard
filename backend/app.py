@@ -3995,6 +3995,13 @@ def predict():
                                 elif canonical_indian_crop == "Sugarcane":
                                     if "red_rot" in cl and (ff["red_rot_ratio"] > 0.015 or ff["carmine_count"] >= 150):
                                         norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
+                                elif canonical_indian_crop == "Onion":
+                                    if "purple_blotch" in cl:
+                                        _o_arr = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)
+                                        _or, _og, _ob = _o_arr[:, :, 0], _o_arr[:, :, 1], _o_arr[:, :, 2]
+                                        _mauve_ratio = float(np.mean((_or > 95.0) & (_or > _og * 1.15) & (_ob > _og * 0.85) & ((_or - _ob) < 55.0) & (_ob > 65.0)))
+                                        if _mauve_ratio >= 0.012 or ff["purple_blotch_ratio"] >= 0.005:
+                                            norm_p[ci] = max(norm_p[ci], 0.35) * 6.0
                         if np.sum(norm_p) > 0:
                             norm_p = norm_p / np.sum(norm_p)
                     except Exception:
