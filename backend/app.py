@@ -2430,7 +2430,8 @@ def validate_plant_image(raw_pil):
         gate_arr = np.expand_dims(np.array(gate_img, dtype=np.float32), axis=0)
         plant_prob = float(plant_gate_model.predict(gate_arr, verbose=0)[0][0])
         metrics["plant_gate_prob"] = round(plant_prob, 4)
-        if plant_prob < PLANT_GATE_THRESHOLD:
+        gate_thresh = 0.25 if (foliage_pct >= 55.0 and skin_pct < 20.0) else PLANT_GATE_THRESHOLD
+        if plant_prob < gate_thresh:
             return False, metrics, msg
 
     return True, metrics, None
@@ -3957,32 +3958,43 @@ def predict():
                             norm_p[ci] *= 1.20
                     norm_p = norm_p / np.sum(norm_p) if np.sum(norm_p) > 0 else norm_p
 
-                    # Foliar coherence check (suppresses false-healthy / false-blight)
+                    # Foliar coherence & pathology alignment (suppresses false-healthy / false-blight & boosts Wheat/Sugarcane hallmarks)
                     try:
                         ff = extract_foliar_pathology_features(raw_pil)
-                        has_lesions = (
-                            ff["necrosis_ratio"] >= 0.008
-                            or ff["lesion_count"] >= 3
-                            or ff["chlorosis_ratio"] >= 0.020
-                            or ff["rust_pustule_ratio"] >= 0.005
-                            or ff["white_mildew_ratio"] >= 0.010
-                        )
                         clean_leaf = (
-                            ff["necrosis_ratio"] < 0.004
-                            and ff["lesion_count"] <= 1
-                            and ff["chlorosis_ratio"] < 0.015
-                            and ff["rust_pustule_ratio"] < 0.002
-                            and ff["white_mildew_ratio"] < 0.005
-                            and ff["healthy_green_ratio"] > 0.85
+                            ff["necrosis_ratio"] < 0.010
+                            and ff["lesion_count"] <= 6
+                            and ff["chlorosis_ratio"] < 0.025
+                            and ff["rust_pustule_ratio"] < 0.003
+                            and ff["white_mildew_ratio"] < 0.006
+                            and ff["healthy_green_ratio"] > 0.70
                         )
-                        if has_lesions:
+                        has_lesions = (not clean_leaf) and (
+                            ff["necrosis_ratio"] >= 0.012
+                            or ff["lesion_count"] >= 7
+                            or ff["chlorosis_ratio"] >= 0.025
+                            or ff["rust_pustule_ratio"] >= 0.005
+                            or ff["white_mildew_ratio"] >= 0.005
+                        )
+                        if clean_leaf:
                             for ci, gi in enumerate(ind_cands):
                                 if "healthy" in active_sub_classes[gi].lower():
+                                    norm_p[ci] = max(norm_p[ci], 0.35) * 10.0
+                        elif has_lesions:
+                            for ci, gi in enumerate(ind_cands):
+                                cl = active_sub_classes[gi].lower()
+                                if "healthy" in cl:
                                     norm_p[ci] *= 0.05
-                        elif clean_leaf:
-                            for ci, gi in enumerate(ind_cands):
-                                if "healthy" in active_sub_classes[gi].lower():
-                                    norm_p[ci] *= 6.0
+                                elif canonical_indian_crop == "Wheat":
+                                    if "yellow_rust" in cl and ff["directional_stripe_score"] > 1.22 and ff["rust_pustule_ratio"] > 0.004 and ff["white_mildew_ratio"] < 0.010:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
+                                    elif "brown_rust" in cl and ff["rust_pustule_ratio"] > 0.005 and ff["directional_stripe_score"] <= 1.22:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.0
+                                    elif "mildew" in cl and ff["white_mildew_ratio"] >= 0.005 and ff["rust_pustule_ratio"] < 0.004:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
+                                elif canonical_indian_crop == "Sugarcane":
+                                    if "red_rot" in cl and (ff["red_rot_ratio"] > 0.015 or ff["carmine_count"] >= 150):
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
                         if np.sum(norm_p) > 0:
                             norm_p = norm_p / np.sum(norm_p)
                     except Exception:
