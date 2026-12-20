@@ -2544,7 +2544,7 @@ def validate_plant_image(raw_pil):
         if plant_prob < PLANT_GATE_THRESHOLD or p_center < PLANT_GATE_CENTER_THRESHOLD:
             return False, metrics, msg
 
-    # ImageNet 1000-class Animal/Person/Vehicle OOD Gate (catches wildlife/pets/objects in front of greenery)
+    # ImageNet 1000-class Animal/Person/Cartoon/Object OOD Gate
     if imagenet_gate_model is not None:
         in_img = rgb_pil.resize((224, 224), Image.BILINEAR)
         in_arr = _in_preprocess(np.expand_dims(np.array(in_img, dtype=np.float32), axis=0))
@@ -2552,9 +2552,22 @@ def validate_plant_image(raw_pil):
         # ImageNet indices 0..299 (fish, birds, reptiles, dogs, cats, tigers, etc.) & 330..397 (mammals)
         animal_prob = float(np.sum(in_probs[0:300]) + np.sum(in_probs[330:398]))
         top_code, top_label, top_score = _in_decode(np.expand_dims(in_probs, 0), top=1)[0][0]
+        top_score_f = float(top_score)
         metrics["imagenet_animal_prob"] = round(animal_prob, 4)
-        metrics["imagenet_top"] = f"{top_label}:{round(float(top_score), 3)}"
+        metrics["imagenet_top"] = f"{top_label}:{round(top_score_f, 3)}"
         if animal_prob >= 0.35:
+            return False, metrics, msg
+
+        plant_imagenet_kw = (
+            "cabbage", "broccoli", "cauliflower", "zucchini", "cucumber", "artichoke",
+            "pepper", "strawberry", "apple", "orange", "lemon", "fig", "pineapple",
+            "banana", "jackfruit", "pomegranate", "corn", "ear", "rapeseed", "daisy",
+            "cardoon", "mushroom", "agaric", "bolete", "greenhouse", "acorn", "hip",
+            "buckeye", "hay", "squash", "pumpkin", "potato", "tomato", "grape",
+            "leaf", "tree", "valley", "lakeside", "meadow",
+        )
+        is_plant_imagenet = any(k in top_label.lower() for k in plant_imagenet_kw)
+        if top_score_f >= 0.48 and not is_plant_imagenet:
             return False, metrics, msg
 
     return True, metrics, None
