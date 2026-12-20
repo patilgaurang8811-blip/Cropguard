@@ -1920,6 +1920,15 @@ useEffect(() => {
                 <div className="ambiguity-header">
                   <span className="ambiguity-icon">⚠️</span>
                   <strong>{t("ambiguityTitle", lang)}</strong>
+                  <button
+                    type="button"
+                    className="ambiguity-retake-btn"
+                    onClick={() => {
+                      document.getElementById("detect")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                  >
+                    📸 Try Closer Leaf Photo
+                  </button>
                 </div>
                 <p className="ambiguity-message">
                   {lang === "hi"
