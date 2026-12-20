@@ -2544,13 +2544,21 @@ def validate_plant_image(raw_pil):
         if plant_prob < PLANT_GATE_THRESHOLD or p_center < PLANT_GATE_CENTER_THRESHOLD:
             return False, metrics, msg
 
-    # ImageNet 1000-class Animal/Person/Cartoon/Object OOD Gate
-    if imagenet_gate_model is not None:
+    # ImageNet 1000-class Animal/Cartoon/Object OOD Gate
+    # Skip when our trained Plant Gate + center foliage strongly confirm a real leaf,
+    # and exclude amphibians/reptiles (indices 25..68) which ImageNet confuses with spotted green leaves.
+    strong_plant_confirmed = (
+        plant_gate_model is not None
+        and metrics.get("plant_gate_prob", 0.0) >= 0.94
+        and metrics.get("plant_gate_center_prob", 0.0) >= 0.94
+        and center_foliage_pct >= 45.0
+    )
+    if imagenet_gate_model is not None and not strong_plant_confirmed:
         in_img = rgb_pil.resize((224, 224), Image.BILINEAR)
         in_arr = _in_preprocess(np.expand_dims(np.array(in_img, dtype=np.float32), axis=0))
         in_probs = imagenet_gate_model.predict(in_arr, verbose=0)[0]
-        # ImageNet indices 0..299 (fish, birds, reptiles, dogs, cats, tigers, etc.) & 330..397 (mammals)
-        animal_prob = float(np.sum(in_probs[0:300]) + np.sum(in_probs[330:398]))
+        # Birds & mammals (80..299, 330..397) + fish (0..24); excludes green-leaf lookalikes (frogs/chameleons 25..68)
+        animal_prob = float(np.sum(in_probs[0:25]) + np.sum(in_probs[80:300]) + np.sum(in_probs[330:398]))
         top_code, top_label, top_score = _in_decode(np.expand_dims(in_probs, 0), top=1)[0][0]
         top_score_f = float(top_score)
         metrics["imagenet_animal_prob"] = round(animal_prob, 4)
