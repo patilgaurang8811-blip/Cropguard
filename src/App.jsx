@@ -311,6 +311,15 @@ useEffect(() => {
     }
   }
 
+  function startNewScan() {
+    removeImage();
+    setSpecimenViewMode("original");
+    setTimeout(() => {
+      const el = document.getElementById("detect") || document.getElementById("diagnostics");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }, 50);
+  }
+
   // -----------------------------------------
   // LOAD QUICK SAMPLE SPECIMEN
   // -----------------------------------------
@@ -1700,13 +1709,7 @@ useEffect(() => {
               <button
                 type="button"
                 className="btn-back-scan"
-                onClick={() => {
-                  setViewMode("scan");
-                  setTimeout(() => {
-                    const el = document.getElementById("diagnostics") || document.getElementById("detect");
-                    if (el) el.scrollIntoView({ behavior: "smooth" });
-                  }, 50);
-                }}
+                onClick={startNewScan}
               >
                 <span className="btn-back-icon">←</span>
                 <span>{t("btnNewScan", lang)}</span>
@@ -2246,13 +2249,7 @@ useEffect(() => {
               <button
                 type="button"
                 className="btn-bottom-scan"
-                onClick={() => {
-                  setViewMode("scan");
-                  setTimeout(() => {
-                    const el = document.getElementById("diagnostics") || document.getElementById("detect");
-                    if (el) el.scrollIntoView({ behavior: "smooth" });
-                  }, 50);
-                }}
+                onClick={startNewScan}
               >
                 <span>{t("btnNewScan", lang)}</span>
               </button>
