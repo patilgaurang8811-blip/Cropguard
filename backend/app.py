@@ -685,6 +685,19 @@ if os.path.exists(PLANT_GATE_PATH):
     except Exception as e:
         print(f"Warning: Could not load Plant Gate model: {e}")
 
+imagenet_gate_model = None
+try:
+    from tensorflow.keras.applications.mobilenet_v2 import (
+        MobileNetV2 as _IN_MobileNetV2,
+        preprocess_input as _in_preprocess,
+        decode_predictions as _in_decode,
+    )
+    print("Loading ImageNet MobileNetV2 OOD/Animal Gate...")
+    imagenet_gate_model = _IN_MobileNetV2(weights="imagenet")
+    print("ImageNet OOD/Animal Gate loaded successfully!")
+except Exception as e:
+    print(f"Warning: Could not load ImageNet OOD Gate: {e}")
+
 # ============================================================
 # REGIONAL CROPS SPECIALIST MODEL (CHILLI, GROUNDNUT, ONION)
 # ============================================================
@@ -2369,11 +2382,12 @@ def smart_leaf_crop(raw_pil, target_size=(128, 128)):
 
 def _center_patch_crop(raw_pil, scale=0.62, target_size=(128, 128)):
     """Zoomed center-patch crop to preserve fine fungal/bacterial lesion texture."""
-    w, h = raw_pil.size
+    rgb_pil = raw_pil.convert("RGB")
+    w, h = rgb_pil.size
     margin_x = int(w * (1.0 - scale) * 0.5)
     margin_y = int(h * (1.0 - scale) * 0.5)
     box = (margin_x, margin_y, max(margin_x + 1, w - margin_x), max(margin_y + 1, h - margin_y))
-    return raw_pil.crop(box).resize(target_size, Image.BILINEAR)
+    return rgb_pil.crop(box).resize(target_size, Image.BILINEAR)
 
 
 def build_tta_batch(raw_pil, temp_path, target_size=(128, 128)):
@@ -2453,7 +2467,8 @@ def validate_plant_image(raw_pil):
     and people/objects photographed in front of greenery).
     Returns (is_plant: bool, metrics: dict, reject_message: str | None)
     """
-    img = raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR)
+    rgb_pil = raw_pil.convert("RGB")
+    img = rgb_pil.resize((224, 224), Image.BILINEAR)
     arr = np.array(img, dtype=np.float32)
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
     total_px = float(arr.shape[0] * arr.shape[1])
@@ -2513,9 +2528,9 @@ def validate_plant_image(raw_pil):
 
     # 3-View ML Plant-vs-Non-Plant Gate (full + flip + 55% center subject)
     if plant_gate_model is not None:
-        gate_full = raw_pil.convert("RGB").resize((128, 128), Image.BILINEAR)
+        gate_full = rgb_pil.resize((128, 128), Image.BILINEAR)
         gate_flip = gate_full.transpose(Image.FLIP_LEFT_RIGHT)
-        gate_center = _center_patch_crop(raw_pil, scale=0.55, target_size=(128, 128))
+        gate_center = _center_patch_crop(rgb_pil, scale=0.55, target_size=(128, 128))
         gate_batch = np.stack([
             np.array(gate_full, dtype=np.float32),
             np.array(gate_flip, dtype=np.float32),
@@ -2529,6 +2544,19 @@ def validate_plant_image(raw_pil):
         if plant_prob < PLANT_GATE_THRESHOLD or p_center < PLANT_GATE_CENTER_THRESHOLD:
             return False, metrics, msg
 
+    # ImageNet 1000-class Animal/Person/Vehicle OOD Gate (catches wildlife/pets/objects in front of greenery)
+    if imagenet_gate_model is not None:
+        in_img = rgb_pil.resize((224, 224), Image.BILINEAR)
+        in_arr = _in_preprocess(np.expand_dims(np.array(in_img, dtype=np.float32), axis=0))
+        in_probs = imagenet_gate_model.predict(in_arr, verbose=0)[0]
+        # ImageNet indices 0..299 (fish, birds, reptiles, dogs, cats, tigers, etc.) & 330..397 (mammals)
+        animal_prob = float(np.sum(in_probs[0:300]) + np.sum(in_probs[330:398]))
+        top_code, top_label, top_score = _in_decode(np.expand_dims(in_probs, 0), top=1)[0][0]
+        metrics["imagenet_animal_prob"] = round(animal_prob, 4)
+        metrics["imagenet_top"] = f"{top_label}:{round(float(top_score), 3)}"
+        if animal_prob >= 0.35:
+            return False, metrics, msg
+
     return True, metrics, None
 
 
@@ -2537,7 +2565,8 @@ def extract_foliar_pathology_features(raw_pil):
     Extracts morphological, chromatic, and topological foliar pathology features
     from leaf imagery, isolating leaf lamina from background/table artifacts.
     """
-    img = raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR)
+    rgb_pil = raw_pil.convert("RGB")
+    img = rgb_pil.resize((224, 224), Image.BILINEAR)
     arr = np.array(img, dtype=np.float32)
     h, w, _ = arr.shape
     total_px = float(h * w)
