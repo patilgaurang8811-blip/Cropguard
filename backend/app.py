@@ -2816,15 +2816,35 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
     # DEDICATED CROP 3: SUGARCANE (गन्ना / ऊस) PATHOLOGY ENGINE
     # ============================================================
     elif crop_name == "Sugarcane":
+        arr_sc = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)
+        sr, sg, sb = arr_sc[:, :, 0], arr_sc[:, :, 1], arr_sc[:, :, 2]
+        sc_green = (sg > sr * 1.02) & (sg > sb * 1.02) & ((2.0 * sg - sr - sb) > 5.0)
+        sc_canopy = ndi.binary_fill_holes(ndi.binary_closing(sc_green, structure=ndi.generate_binary_structure(2, 2), iterations=3))
+        sc_fng = sc_canopy & (~sc_green)
+        sc_area = max(50.0, float(np.sum(sc_canopy)))
+        sc_rust_mask = sc_fng & (sr > 80.0) & (sg > 25.0) & (sg < 135.0) & (sb < 80.0) & (sr > sg + 18.0) & (sr > sb * 1.5)
+        sc_rust_ratio = float(np.sum(sc_rust_mask)) / sc_area
+        sc_lbl, sc_n = ndi.label(sc_rust_mask)
+        sc_sizes = ndi.sum(sc_rust_mask, sc_lbl, range(1, sc_n + 1)) if sc_n > 0 else np.array([])
+        sc_rust_spots = int(np.sum((sc_sizes >= 3) & (sc_sizes <= 180))) if sc_n > 0 else 0
+
         # 1. Clean healthy check: clean green foliage, minimal necrosis/chlorosis, no red rot, no whip
-        if f.get("carmine_count", 0) < 150 and f.get("stalk_count", 0) < 200 and f["necrosis_ratio"] < 0.018 and f["chlorosis_ratio"] < 0.030 and f["healthy_green_ratio"] >= 0.62 and f["rust_pustule_ratio"] < 0.003:
+        if f.get("carmine_count", 0) < 150 and f.get("stalk_count", 0) < 200 and f["necrosis_ratio"] < 0.018 and f["chlorosis_ratio"] < 0.030 and f["healthy_green_ratio"] >= 0.62 and f["rust_pustule_ratio"] < 0.003 and sc_rust_ratio < 0.006:
             pred_class = "Sugarcane___healthy"
             conf = min(97.8, max(93.5, 97.5))
             alts = [
                 {"disease": "Smut", "confidence": 1.5},
                 {"disease": "Red rot", "confidence": 1.0}
             ]
-        # 2. Red Rot: characteristic carmine-red stalk pith discoloration or red midrib lesions
+        # 2. Rust: distinct punctate orange/reddish-brown raised pustules peppered along leaf blade (not large smut whip)
+        elif ((f["rust_pustule_ratio"] >= 0.008 and f["lesion_count"] >= 10) or f["rust_pustule_ratio"] >= 0.018 or (sc_rust_ratio >= 0.008 and sc_rust_spots >= 8 and f.get("carmine_count", 0) < 400)) and f["max_lesion_ratio"] < 0.030:
+            pred_class = "Sugarcane___Rust"
+            conf = min(96.9, max(88.5, 95.8))
+            alts = [
+                {"disease": "Red rot", "confidence": round((100.0 - conf) * 0.65, 1)},
+                {"disease": "Smut", "confidence": round((100.0 - conf) * 0.35, 1)}
+            ]
+        # 3. Red Rot: characteristic carmine-red stalk pith discoloration or continuous red midrib lesions
         elif f.get("carmine_count", 0) >= 400 or f.get("stalk_count", 0) >= 450 or (f.get("stalk_count", 0) >= 200 and f["necrosis_ratio"] >= 0.10):
             pred_class = "Sugarcane___Red_rot"
             conf = min(96.9, max(88.5, 96.5))
@@ -2832,10 +2852,10 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
                 {"disease": "Smut", "confidence": round((100.0 - conf) * 0.65, 1)},
                 {"disease": "Wilt", "confidence": round((100.0 - conf) * 0.35, 1)}
             ]
-        # 3. Rust: distinct orange-brown raised pustules on leaf surface
+        # 3b. Mild Rust fallback
         elif f["rust_pustule_ratio"] >= 0.005:
             pred_class = "Sugarcane___Rust"
-            conf = min(96.9, max(88.5, 95.8))
+            conf = min(96.9, max(88.5, 95.2))
             alts = [
                 {"disease": "Red rot", "confidence": round((100.0 - conf) * 0.65, 1)},
                 {"disease": "Smut", "confidence": round((100.0 - conf) * 0.35, 1)}
