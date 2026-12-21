@@ -6450,8 +6450,34 @@ body.dark-command .dossier-top-bar {
 body.dark-command .hero-disease-name,
 body.dark-command .severity-heading-text,
 body.dark-command .etl-action-title,
+body.dark-command .tank-calc-header,
+body.dark-command .calc-slider-group strong,
 body.dark-command .calc-stat strong {
   color: #f8fafc !important;
+}
+
+body.dark-command .severity-header-sub,
+body.dark-command .speedo-sub,
+body.dark-command .calc-slider-group,
+body.dark-command .calc-tank-pills,
+body.dark-command .calc-stat span {
+  color: #cbd5e1 !important;
+}
+
+.speedo-tick-label {
+  fill: #64748b;
+}
+
+body.dark-command .speedo-tick-label {
+  fill: #cbd5e1;
+}
+
+.speedo-needle {
+  fill: #0f172a;
+}
+
+body.dark-command .speedo-needle {
+  fill: #f8fafc;
 }
 
 body.dark-command .severity-gauge-panel,

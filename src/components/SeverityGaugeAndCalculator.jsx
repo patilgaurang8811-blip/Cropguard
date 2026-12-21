@@ -76,16 +76,16 @@ export default function SeverityGaugeAndCalculator({
           />
 
           {/* Tick labels */}
-          <text x="16" y="124" fontSize="9" fill="#64748b" fontWeight="700">0%</text>
-          <text x="102" y="14" fontSize="9" fill="#64748b" fontWeight="700">25%</text>
-          <text x="184" y="124" fontSize="9" fill="#64748b" fontWeight="700">50%+</text>
+          <text x="16" y="124" fontSize="9" className="speedo-tick-label" fontWeight="700">0%</text>
+          <text x="102" y="14" fontSize="9" className="speedo-tick-label" fontWeight="700">25%</text>
+          <text x="184" y="124" fontSize="9" className="speedo-tick-label" fontWeight="700">50%+</text>
 
           {/* Animated Needle */}
           <g
             transform={`translate(110, 108) rotate(${needleAngle})`}
             style={{ transition: "transform 0.7s cubic-bezier(0.22, 1, 0.36, 1)" }}
           >
-            <polygon points="-3.5,0 0,-74 3.5,0" fill="#0f172a" />
+            <polygon points="-3.5,0 0,-74 3.5,0" className="speedo-needle" />
             <circle cx="0" cy="0" r="7" fill={gaugeColor} stroke="#ffffff" strokeWidth="2.5" />
           </g>
         </svg>
