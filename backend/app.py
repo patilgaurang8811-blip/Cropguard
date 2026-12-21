@@ -2470,7 +2470,11 @@ def validate_plant_image(raw_pil):
         gate_arr = np.expand_dims(np.array(gate_img, dtype=np.float32), axis=0)
         plant_prob = float(plant_gate_model.predict(gate_arr, verbose=0)[0][0])
         metrics["plant_gate_prob"] = round(plant_prob, 4)
-        gate_thresh = 0.25 if (foliage_pct >= 55.0 and skin_pct < 20.0) else PLANT_GATE_THRESHOLD
+        gate_thresh = (
+            0.25
+            if (foliage_pct >= 50.0 and (skin_pct < 20.0 or foliage_pct >= skin_pct * 1.8))
+            else PLANT_GATE_THRESHOLD
+        )
         if plant_prob < gate_thresh:
             return False, metrics, msg
 
@@ -3456,20 +3460,20 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
                 {"disease": "Fusarium wilt", "confidence": 1.5},
                 {"disease": "Ascochyta blight", "confidence": 1.0}
             ]
-        # Case B: Fusarium Wilt (Fusarium oxysporum f. sp. ciceris)
-        elif straw_px_cp >= 14000:
-            pred_class = "Chickpea___Fusarium_wilt"
-            conf = min(98.0, max(92.0, 94.0 + min(4.0, (straw_px_cp - 14000) / 2500.0)))
-            alts = [
-                {"disease": "Ascochyta blight", "confidence": 2.5},
-                {"disease": "healthy", "confidence": 1.0}
-            ]
-        # Case C: Ascochyta Blight (Ascochyta rabiei)
+        # Case B: Ascochyta Blight (Ascochyta rabiei) - distinct zonate necrotic target spots on pods/foliage
         elif (large_zonate_lesions >= 1) or (asco_px_cp >= 2000 and green_px_cp >= 5000):
             pred_class = "Chickpea___Ascochyta_blight"
             conf = min(98.0, max(92.0, 94.5 + min(3.5, max_lesion_size / 1000.0)))
             alts = [
                 {"disease": "Fusarium wilt", "confidence": 3.0},
+                {"disease": "healthy", "confidence": 1.0}
+            ]
+        # Case C: Fusarium Wilt (Fusarium oxysporum f. sp. ciceris) - systemic straw-yellow wilting without zonate spots
+        elif straw_px_cp >= 14000:
+            pred_class = "Chickpea___Fusarium_wilt"
+            conf = min(98.0, max(92.0, 94.0 + min(4.0, (straw_px_cp - 14000) / 2500.0)))
+            alts = [
+                {"disease": "Ascochyta blight", "confidence": 2.5},
                 {"disease": "healthy", "confidence": 1.0}
             ]
         # Fallbacks
