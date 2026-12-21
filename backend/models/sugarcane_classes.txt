@@ -1,0 +1,5 @@
+Sugarcane___Healthy
+Sugarcane___Mosaic
+Sugarcane___RedRot
+Sugarcane___Rust
+Sugarcane___Yellow

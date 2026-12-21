@@ -780,9 +780,32 @@ if os.path.exists(RICE_WHEAT_PATH) and os.path.exists(RICE_WHEAT_CLASSES_PATH):
     except Exception as e:
         print(f"Warning: Could not load Rice & Wheat 224x224 model: {e}")
 
+def _load_crop_resnet50(model_filename, classes_filename, label):
+    m_path = os.path.join(os.path.dirname(__file__), "models", model_filename)
+    c_path = os.path.join(os.path.dirname(__file__), "models", classes_filename)
+    if os.environ.get("CROPGUARD_USE_RESNET50", "1") != "0" and os.path.exists(m_path) and os.path.exists(c_path):
+        try:
+            print(f"Loading {label} ResNet50 224x224 model...")
+            m = tf.keras.models.load_model(m_path)
+            with open(c_path, "r") as f:
+                cls = [line.strip() for line in f if line.strip()]
+            print(f"{label} ResNet50 loaded successfully ({len(cls)} classes)!")
+            return m, cls
+        except Exception as e:
+            print(f"Warning: Could not load {label} ResNet50 model: {e}")
+    return None, []
+
+
+cotton_model, cotton_classes = _load_crop_resnet50("cotton_resnet50.keras", "cotton_classes.txt", "Cotton")
+mango_model, mango_classes = _load_crop_resnet50("mango_resnet50.keras", "mango_classes.txt", "Mango")
+sugarcane_model, sugarcane_classes = _load_crop_resnet50("sugarcane_resnet50.keras", "sugarcane_classes.txt", "Sugarcane")
+
 INDIAN_DISEASE_ALIASES = {
     "Rice___blast": "Rice___Leaf_blast",
     "Cotton___curl_virus": "Cotton___Leaf_curl_virus",
+    "Cotton___fussarium_wilt": "Cotton___Fusarium_wilt",
+    "Sugarcane___RedRot": "Sugarcane___Red_rot",
+    "Sugarcane___Yellow": "Sugarcane___Yellow_leaf",
     "Wheat___Mildew": "Wheat___Powdery_mildew",
     "Chilli___Chilli_Anthracnos": "Chilli___Anthracnose_fruit_rot",
     "Chilli___Chilli_Leaf_Curl_Virus": "Chilli___Leaf_curl_virus",
@@ -2248,6 +2271,126 @@ DISEASE_INFO = {
         "prevention": [
             "Apply paclobutrazol (Cultar) as per canopy diameter for regular bearing",
             "Spray potassium nitrate (1%) to induce uniform flowering"
+        ]
+    },
+    "Mango___Bacterial_Canker": {
+        "severity": "High",
+        "symptoms": [
+            "Water-soaked angular lesions on leaves bordered by yellow halos.",
+            "Raised dark brown cankerous spots on twigs and fruits with gummy ooze."
+        ],
+        "treatment": [
+            "Spray Streptocycline (100–200 ppm) + Copper Oxychloride (2.5 g/L) at 15-day intervals.",
+            "Prune and burn infected twigs."
+        ],
+        "prevention": [
+            "Use disease-free planting material and windbreaks.",
+            "Apply Copper Oxychloride prophylactically before monsoon."
+        ]
+    },
+    "Mango___Cutting_Weevil": {
+        "severity": "Moderate",
+        "symptoms": [
+            "Cleanly severed young tender shoots and freshly emerged leaves lying under the tree.",
+            "Shot-hole feeding marks on new flushes."
+        ],
+        "treatment": [
+            "Collect and destroy fallen cut leaves containing weevil eggs.",
+            "Spray Lambda-cyhalothrin (1 ml/L) or Quinalphos (2 ml/L) on new flushes."
+        ],
+        "prevention": [
+            "Rake orchard soil around the tree basin to expose pupae.",
+            "Monitor new vegetative flushes regularly."
+        ]
+    },
+    "Mango___Die_Back": {
+        "severity": "High",
+        "symptoms": [
+            "Drying of twigs from the tip downwards accompanied by leaf browning and roll.",
+            "Internal dark brown vascular discoloration when bark is peeled."
+        ],
+        "treatment": [
+            "Prune affected twigs 5–7 cm below the dried margin and apply Bordeaux paste.",
+            "Spray Carbendazim (1 g/L) or Thiophanate-methyl (1 g/L)."
+        ],
+        "prevention": [
+            "Avoid water stress and seal all pruning wounds with copper paste.",
+            "Maintain orchard sanitation."
+        ]
+    },
+    "Mango___Gall_Midge": {
+        "severity": "Moderate",
+        "symptoms": [
+            "Small wart-like galls or pimple swellings on young mango leaves.",
+            "Deformed leaves and premature drop in severe infestations."
+        ],
+        "treatment": [
+            "Spray Dimethoate (2 ml/L) or Imidacloprid (0.5 ml/L) at new flush emergence.",
+            "Remove heavily galled leaves."
+        ],
+        "prevention": [
+            "Plough orchard inter-spaces to destroy soil-pupating larvae.",
+            "Avoid excessive nitrogen fertilization."
+        ]
+    },
+    "Mango___Sooty_Mould": {
+        "severity": "Moderate",
+        "symptoms": [
+            "Velvety black sooty fungal coating over the upper leaf surface.",
+            "Associated with honeydew-secreting hoppers, mealybugs, or scale insects."
+        ],
+        "treatment": [
+            "Control sap-sucking pests first with Imidacloprid (0.5 ml/L) or Thiamethoxam (0.3 g/L).",
+            "Spray Wettable Sulphur (2 g/L) or 2% starch solution to flake off the black mould."
+        ],
+        "prevention": [
+            "Prune overcrowded branches to improve sunlight penetration.",
+            "Manage mango hoppers early at panicle emergence."
+        ]
+    },
+    "Cotton___Fusarium_wilt": {
+        "severity": "High",
+        "symptoms": [
+            "Yellowing and drooping of lower leaves progressing upward.",
+            "Browning of vascular bundles inside split stems."
+        ],
+        "treatment": [
+            "Drench root zone with Carbendazim (2 g/L) or Trichoderma viride bio-agent.",
+            "Uproot and destroy severely wilted plants."
+        ],
+        "prevention": [
+            "Rotate cotton with non-host cereals or sorghum.",
+            "Treat seeds with Trichoderma viride (4 g/kg) before sowing."
+        ]
+    },
+    "Sugarcane___Mosaic": {
+        "severity": "Moderate",
+        "symptoms": [
+            "Irregular alternating light-green and dark-green mosaic mottling on young leaves.",
+            "Mild stunting of cane stalks in susceptible varieties."
+        ],
+        "treatment": [
+            "Rogue out infected clumps early to prevent aphid transmission.",
+            "Control aphid vectors with Imidacloprid (0.5 ml/L) if populations rise."
+        ],
+        "prevention": [
+            "Plant certified virus-free setts from healthy seed nurseries.",
+            "Avoid ratooning heavily infected fields."
+        ]
+    },
+    "Sugarcane___Yellow_leaf": {
+        "severity": "Moderate",
+        "symptoms": [
+            "Intense yellowing of the midrib on the lower leaf surface spreading to the lamina.",
+            "Bunching of top leaves and reduced cane juice sucrose."
+        ],
+        "treatment": [
+            "Manage sugarcane aphid vectors using Thiamethoxam (0.3 g/L).",
+            "Rogue out symptomatic stools in seed plots."
+        ],
+        "prevention": [
+            "Use meristem-derived virus-free seed cane.",
+            "Maintain balanced potassium nutrition and field hygiene."
         ]
     }
 }
@@ -4069,7 +4212,22 @@ def predict():
                 else tta_batch
             )
 
-            if canonical_indian_crop in rw_cnn_crops and rice_wheat_model is not None and rice_wheat_classes:
+            if canonical_indian_crop == "Cotton" and cotton_model is not None and cotton_classes:
+                active_sub_model = cotton_model
+                active_sub_classes = cotton_classes
+                active_sub_is_resnet50 = True
+                sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+            elif canonical_indian_crop == "Mango" and mango_model is not None and mango_classes:
+                active_sub_model = mango_model
+                active_sub_classes = mango_classes
+                active_sub_is_resnet50 = True
+                sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+            elif canonical_indian_crop == "Sugarcane" and sugarcane_model is not None and sugarcane_classes:
+                active_sub_model = sugarcane_model
+                active_sub_classes = sugarcane_classes
+                active_sub_is_resnet50 = True
+                sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+            elif canonical_indian_crop in rw_cnn_crops and rice_wheat_model is not None and rice_wheat_classes:
                 active_sub_model = rice_wheat_model
                 active_sub_classes = rice_wheat_classes
                 active_sub_is_resnet50 = RICE_WHEAT_IS_RESNET50
@@ -4086,9 +4244,19 @@ def predict():
 
             used_indian_cnn = False
             best_indian_global_idx = None
-            use_indian_sub_cnn = os.environ.get("CROPGUARD_INDIAN_CNN", "0") == "1"
+            use_indian_sub_cnn = os.environ.get("CROPGUARD_INDIAN_CNN", "1") == "1"
 
-            if use_indian_sub_cnn and active_sub_is_resnet50 and active_sub_model is not None and active_sub_classes:
+            # Sugarcane Smut whip foliar guard (5-class Sugarcane ResNet50 dataset excludes Smut)
+            sugarcane_smut_override = False
+            if canonical_indian_crop == "Sugarcane":
+                try:
+                    _sc_ff = extract_foliar_pathology_features(raw_pil)
+                    if _sc_ff["max_lesion_ratio"] >= 0.030 and (_sc_ff["chlorosis_ratio"] >= 0.012 or _sc_ff["necrosis_ratio"] >= 0.025) and _sc_ff.get("carmine_count", 0) < 400:
+                        sugarcane_smut_override = True
+                except Exception:
+                    pass
+
+            if use_indian_sub_cnn and not sugarcane_smut_override and active_sub_is_resnet50 and active_sub_model is not None and active_sub_classes:
                 ind_prefix = f"{canonical_indian_crop}___"
                 ind_cands = [i for i, c in enumerate(active_sub_classes) if c.startswith(ind_prefix)]
                 if ind_cands:
@@ -4166,8 +4334,21 @@ def predict():
                                     elif "mildew" in cl and ff["white_mildew_ratio"] >= 0.005 and ff["rust_pustule_ratio"] < 0.004:
                                         norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
                                 elif canonical_indian_crop == "Sugarcane":
-                                    if "red_rot" in cl and (ff["red_rot_ratio"] > 0.015 or ff["carmine_count"] >= 150):
-                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
+                                    if "red_rot" in cl or "redrot" in cl:
+                                        if ff["red_rot_ratio"] > 0.015 or ff["carmine_count"] >= 400:
+                                            norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
+                                    elif "rust" in cl:
+                                        _sc_arr = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)
+                                        _sr, _sg, _sb = _sc_arr[:, :, 0], _sc_arr[:, :, 1], _sc_arr[:, :, 2]
+                                        _sc_g = (_sg > _sr * 1.02) & (_sg > _sb * 1.02) & ((2.0 * _sg - _sr - _sb) > 5.0)
+                                        _sc_can = ndi.binary_fill_holes(ndi.binary_closing(_sc_g, structure=ndi.generate_binary_structure(2, 2), iterations=3))
+                                        _sc_rm = (_sc_can & (~_sc_g)) & (_sr > 80.0) & (_sg > 25.0) & (_sg < 135.0) & (_sb < 80.0) & (_sr > _sg + 18.0) & (_sr > _sb * 1.5)
+                                        _sc_rr = float(np.sum(_sc_rm)) / max(50.0, float(np.sum(_sc_can)))
+                                        _sc_lbl, _sc_n = ndi.label(_sc_rm)
+                                        _sc_sz = ndi.sum(_sc_rm, _sc_lbl, range(1, _sc_n + 1)) if _sc_n > 0 else np.array([])
+                                        _sc_spots = int(np.sum((_sc_sz >= 3) & (_sc_sz <= 180))) if _sc_n > 0 else 0
+                                        if ((_sc_rr >= 0.008 and _sc_spots >= 8) or ff["rust_pustule_ratio"] >= 0.008) and ff["max_lesion_ratio"] < 0.030:
+                                            norm_p[ci] = max(norm_p[ci], 0.30) * 6.0
                                 elif canonical_indian_crop == "Onion":
                                     if "purple_blotch" in cl:
                                         _o_arr = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)

@@ -1,0 +1,4 @@
+Cotton___bacterial_blight
+Cotton___curl_virus
+Cotton___fussarium_wilt
+Cotton___healthy
