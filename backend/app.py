@@ -3597,6 +3597,48 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
             "ambiguity_note": None
         }
 
+    # ============================================================
+    # DEDICATED CROP: OKRA / BHINDI (Yellow Vein Mosaic, Enation Leaf Curl, Healthy)
+    # ============================================================
+    if crop_name == "Okra":
+        chlor = f["chlorosis_ratio"]
+        necr = f["necrosis_ratio"]
+        hgreen = f["healthy_green_ratio"]
+        rug = f["rugosity"]
+        mildew = f["white_mildew_ratio"]
+
+        # 1. Yellow Vein Mosaic Virus: bright yellow vein-clearing / chlorotic mosaic
+        if chlor >= 0.055 or (chlor >= 0.035 and hgreen < 0.65):
+            pred_class = "Okra___Yellow_vein_mosaic_virus"
+            conf = min(97.5, max(86.0, 84.0 + chlor * 120.0))
+            alts = [
+                {"disease": "Enation leaf curl", "confidence": round((100.0 - conf) * 0.65, 1)},
+                {"disease": "healthy", "confidence": round((100.0 - conf) * 0.35, 1)},
+            ]
+        # 2. Enation Leaf Curl: severe leaf puckering/curling/enations without dominant yellow-vein mosaic
+        elif rug >= 550.0 or (necr >= 0.030 and chlor < 0.055) or (mildew >= 0.025 and chlor < 0.055):
+            pred_class = "Okra___Enation_leaf_curl"
+            conf = min(96.8, max(85.5, 83.0 + min(12.0, rug / 150.0)))
+            alts = [
+                {"disease": "Yellow vein mosaic virus", "confidence": round((100.0 - conf) * 0.65, 1)},
+                {"disease": "healthy", "confidence": round((100.0 - conf) * 0.35, 1)},
+            ]
+        # 3. Healthy Okra Foliage
+        else:
+            pred_class = "Okra___healthy"
+            conf = min(97.8, max(91.0, 88.0 + hgreen * 10.0))
+            alts = [
+                {"disease": "Yellow vein mosaic virus", "confidence": round((100.0 - conf) * 0.60, 1)},
+                {"disease": "Enation leaf curl", "confidence": round((100.0 - conf) * 0.40, 1)},
+            ]
+
+        return {
+            "predicted_class": pred_class,
+            "confidence": round(conf, 2),
+            "alternatives": alts,
+            "ambiguity_note": None
+        }
+
     candidates = INDIAN_CROP_CANDIDATES.get(crop_name, INDIAN_CROP_CANDIDATES["Rice"])
     names = [c[0] for c in candidates]
     scores = np.array([c[1] for c in candidates], dtype=np.float32)
