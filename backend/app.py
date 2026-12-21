@@ -708,11 +708,21 @@ if os.path.exists(PLANT_GATE_PATH):
 # REGIONAL CROPS SPECIALIST MODEL (CHILLI, GROUNDNUT, ONION)
 # ============================================================
 
-REGIONAL_CROPS_PATH = os.path.join(
+REGIONAL_RESNET50_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "regional_resnet50.keras"
+)
+REGIONAL_MOBILENET_PATH = os.path.join(
     os.path.dirname(__file__),
     "models",
     "regional_crops_model.keras"
 )
+REGIONAL_IS_RESNET50 = (
+    os.environ.get("CROPGUARD_USE_RESNET50", "1") != "0"
+    and os.path.exists(REGIONAL_RESNET50_PATH)
+)
+REGIONAL_CROPS_PATH = REGIONAL_RESNET50_PATH if REGIONAL_IS_RESNET50 else REGIONAL_MOBILENET_PATH
 REGIONAL_CLASSES_PATH = os.path.join(
     os.path.dirname(__file__),
     "models",
@@ -724,7 +734,7 @@ regional_classes = []
 
 if os.path.exists(REGIONAL_CROPS_PATH) and os.path.exists(REGIONAL_CLASSES_PATH):
     try:
-        print("Loading Regional crops MobileNetV2 model...")
+        print(f"Loading Regional crops {'ResNet50 224x224' if REGIONAL_IS_RESNET50 else 'MobileNetV2'} model...")
         regional_model = tf.keras.models.load_model(REGIONAL_CROPS_PATH)
         with open(REGIONAL_CLASSES_PATH, "r") as f:
             regional_classes = [line.strip() for line in f if line.strip()]
@@ -736,11 +746,21 @@ if os.path.exists(REGIONAL_CROPS_PATH) and os.path.exists(REGIONAL_CLASSES_PATH)
 # RICE & WHEAT HIGH-RES (224x224) SPECIALIST MODEL
 # ============================================================
 
-RICE_WHEAT_PATH = os.path.join(
+RICE_WHEAT_RESNET50_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "rw_resnet50.keras"
+)
+RICE_WHEAT_MOBILENET_PATH = os.path.join(
     os.path.dirname(__file__),
     "models",
     "rice_wheat_model.keras"
 )
+RICE_WHEAT_IS_RESNET50 = (
+    os.environ.get("CROPGUARD_USE_RESNET50", "1") != "0"
+    and os.path.exists(RICE_WHEAT_RESNET50_PATH)
+)
+RICE_WHEAT_PATH = RICE_WHEAT_RESNET50_PATH if RICE_WHEAT_IS_RESNET50 else RICE_WHEAT_MOBILENET_PATH
 RICE_WHEAT_CLASSES_PATH = os.path.join(
     os.path.dirname(__file__),
     "models",
@@ -752,7 +772,7 @@ rice_wheat_classes = []
 
 if os.path.exists(RICE_WHEAT_PATH) and os.path.exists(RICE_WHEAT_CLASSES_PATH):
     try:
-        print("Loading Rice & Wheat 224x224 MobileNetV2 specialist model...")
+        print(f"Loading Rice & Wheat 224x224 {'ResNet50' if RICE_WHEAT_IS_RESNET50 else 'MobileNetV2'} specialist model...")
         rice_wheat_model = tf.keras.models.load_model(RICE_WHEAT_PATH)
         with open(RICE_WHEAT_CLASSES_PATH, "r") as f:
             rice_wheat_classes = [line.strip() for line in f if line.strip()]
@@ -3929,6 +3949,7 @@ def predict():
             regional_cnn_crops = {"Chilli", "Groundnut", "Onion"}
             active_sub_model = None
             active_sub_classes = []
+            active_sub_is_resnet50 = False
             sub_tta_batch = (
                 build_tta_batch(raw_pil, temp_path, target_size=(128, 128))
                 if CORE_MODEL_IS_RESNET50
@@ -3938,13 +3959,17 @@ def predict():
             if canonical_indian_crop in rw_cnn_crops and rice_wheat_model is not None and rice_wheat_classes:
                 active_sub_model = rice_wheat_model
                 active_sub_classes = rice_wheat_classes
-                sub_tta_batch = build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+                active_sub_is_resnet50 = RICE_WHEAT_IS_RESNET50
+                sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
             elif canonical_indian_crop in (indian_cnn_crops | rw_cnn_crops) and indian_model is not None and indian_classes:
                 active_sub_model = indian_model
                 active_sub_classes = indian_classes
             elif canonical_indian_crop in regional_cnn_crops and regional_model is not None and regional_classes:
                 active_sub_model = regional_model
                 active_sub_classes = regional_classes
+                active_sub_is_resnet50 = REGIONAL_IS_RESNET50
+                if active_sub_is_resnet50:
+                    sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
 
             used_indian_cnn = False
             best_indian_global_idx = None
@@ -3955,7 +3980,12 @@ def predict():
                 ind_cands = [i for i, c in enumerate(active_sub_classes) if c.startswith(ind_prefix)]
                 if ind_cands:
                     used_indian_cnn = True
-                    ind_tta = active_sub_model.predict(sub_tta_batch, verbose=0)
+                    sub_input_batch = (
+                        tf.keras.applications.resnet50.preprocess_input(sub_tta_batch.copy())
+                        if active_sub_is_resnet50
+                        else sub_tta_batch
+                    )
+                    ind_tta = active_sub_model.predict(sub_input_batch, verbose=0)
                     ind_pred = np.mean(ind_tta, axis=0)
                     sub_p = ind_pred[ind_cands].copy()
                     p_sum = float(np.sum(sub_p))
