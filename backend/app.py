@@ -2813,7 +2813,7 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
     # ============================================================
     elif crop_name == "Sugarcane":
         # 1. Clean healthy check: clean green foliage, minimal necrosis/chlorosis, no red rot, no whip
-        if f.get("carmine_count", 0) < 100 and f.get("stalk_count", 0) < 150 and f["necrosis_ratio"] < 0.008 and f["chlorosis_ratio"] < 0.015 and f["lesion_count"] <= 4 and f["rust_pustule_ratio"] < 0.002:
+        if f.get("carmine_count", 0) < 150 and f.get("stalk_count", 0) < 200 and f["necrosis_ratio"] < 0.018 and f["chlorosis_ratio"] < 0.030 and f["healthy_green_ratio"] >= 0.62 and f["rust_pustule_ratio"] < 0.003:
             pred_class = "Sugarcane___healthy"
             conf = min(97.8, max(93.5, 97.5))
             alts = [
@@ -2837,7 +2837,7 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
                 {"disease": "Smut", "confidence": round((100.0 - conf) * 0.35, 1)}
             ]
         # 4. Smut / Whip Smut: long black curved whip structure, chlorotic erect narrow leaves
-        elif f["max_lesion_ratio"] >= 0.022 and f["chlorosis_ratio"] >= 0.035:
+        elif f["max_lesion_ratio"] >= 0.022 and (f["chlorosis_ratio"] >= 0.012 or f["necrosis_ratio"] >= 0.025):
             pred_class = "Sugarcane___Smut"
             conf = min(96.9, max(88.5, 96.2))
             alts = [
@@ -2853,12 +2853,19 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
                 {"disease": "Smut", "confidence": round((100.0 - conf) * 0.35, 1)}
             ]
         # 6. Wilt: crown leaf withering, yellowing from tips down, hollow shriveled cane stalks
-        else:
+        elif f["chlorosis_ratio"] >= 0.035 or f["necrosis_ratio"] >= 0.025:
             pred_class = "Sugarcane___Wilt"
             conf = min(96.9, max(88.5, 95.5))
             alts = [
                 {"disease": "Smut", "confidence": round((100.0 - conf) * 0.65, 1)},
                 {"disease": "Red rot", "confidence": round((100.0 - conf) * 0.35, 1)}
+            ]
+        else:
+            pred_class = "Sugarcane___healthy"
+            conf = 95.5
+            alts = [
+                {"disease": "Wilt", "confidence": 2.5},
+                {"disease": "Smut", "confidence": 2.0}
             ]
 
         return {
@@ -2902,11 +2909,10 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
                 {"disease": "Grey mildew", "confidence": 1.3}
             ]
         # 4. Cotton Leaf Curl Virus - CLCuV (चुरडा-मुरडा / पर्ण कुंचन):
-        # Enation leaf cup on card, whole plant rugose cupping in field, or vein thickening on abaxial leaf
+        # Actual rugose leaf curling/enation or chlorotic vein-thickening (not clean healthy leaves on white bg)
         elif (
-            white_bg_ratio >= 0.20 or
-            (f["lesion_count"] >= 3 and f["max_lesion_ratio"] < 0.004 and (f["rugosity"] >= 350.0 or f["leaf_coverage"] >= 0.65)) or
-            (f["chlorosis_ratio"] >= 0.035 and f["necrosis_ratio"] < 0.015)
+            (f["rugosity"] >= 650.0 and f["healthy_green_ratio"] < 0.85 and f["necrosis_ratio"] < 0.020) or
+            (f["chlorosis_ratio"] >= 0.045 and f["necrosis_ratio"] < 0.020)
         ):
             pred_class = "Cotton___Leaf_curl_virus"
             conf = min(96.9, max(88.5, 96.5))
@@ -3337,7 +3343,7 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
 
         # HIERARCHICAL PATHOLOGICAL DECISION TREE:
         # Case A: Healthy Foliage
-        if spots <= 5 and interior_rust < 25:
+        if (spots <= 10 and interior_rust < 120 and f["chlorosis_ratio"] < 0.030) or (f["healthy_green_ratio"] >= 0.72 and f["necrosis_ratio"] < 0.015 and f["chlorosis_ratio"] < 0.025 and f["rust_pustule_ratio"] < 0.004):
             pred_class = "Soybean___healthy"
             conf = 97.5
             alts = [
@@ -3474,7 +3480,7 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
                 {"disease": "Ascochyta blight", "confidence": 3.5},
                 {"disease": "healthy", "confidence": 2.5}
             ]
-        elif asco_px_cp >= 300:
+        elif asco_px_cp >= 1200 and f["healthy_green_ratio"] < 0.72:
             pred_class = "Chickpea___Ascochyta_blight"
             conf = 94.0
             alts = [
@@ -3574,7 +3580,7 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
                 {"disease": "Healthy", "confidence": round(max(0.2, (100.0 - conf) * 0.3), 1)}
             ]
         # Case B: Alternaria Blight (Alternaria brassicae)
-        elif target_lesions >= 25 or (alternaria_px >= 4000 and target_lesions >= 15) or large_target_lesions >= 8:
+        elif target_lesions >= 15 or (alternaria_px >= 2500 and target_lesions >= 10) or large_target_lesions >= 6:
             pred_class = "Mustard___Alternaria_blight"
             conf = min(99.2, 86.0 + (target_lesions * 0.2) + (alternaria_px / 1000.0))
             alts = [
@@ -3630,6 +3636,47 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
             alts = [
                 {"disease": "Yellow vein mosaic virus", "confidence": round((100.0 - conf) * 0.60, 1)},
                 {"disease": "Enation leaf curl", "confidence": round((100.0 - conf) * 0.40, 1)},
+            ]
+
+        return {
+            "predicted_class": pred_class,
+            "confidence": round(conf, 2),
+            "alternatives": alts,
+            "ambiguity_note": None
+        }
+
+    # ============================================================
+    # DEDICATED CROP: MANGO (आम / आंबा) PATHOLOGY ENGINE
+    # ============================================================
+    elif crop_name == "Mango":
+        mildew = f["white_mildew_ratio"]
+        necr = f["necrosis_ratio"]
+        hgreen = f["healthy_green_ratio"]
+        chlor = f["chlorosis_ratio"]
+
+        # 1. Powdery Mildew: whitish powdery fungal growth on leaves/panicles
+        if mildew >= 0.015:
+            pred_class = "Mango___Powdery_mildew"
+            conf = min(97.5, max(87.0, 86.0 + mildew * 180.0))
+            alts = [
+                {"disease": "Anthracnose", "confidence": round((100.0 - conf) * 0.65, 1)},
+                {"disease": "healthy", "confidence": round((100.0 - conf) * 0.35, 1)},
+            ]
+        # 2. Anthracnose: dark brown/black sunken necrotic spots/blight
+        elif necr >= 0.025 or f["max_lesion_ratio"] >= 0.015 or (f["lesion_count"] >= 6 and chlor >= 0.025):
+            pred_class = "Mango___Anthracnose"
+            conf = min(97.2, max(86.5, 85.0 + necr * 140.0))
+            alts = [
+                {"disease": "Powdery mildew", "confidence": round((100.0 - conf) * 0.60, 1)},
+                {"disease": "healthy", "confidence": round((100.0 - conf) * 0.40, 1)},
+            ]
+        # 3. Healthy Mango Foliage
+        else:
+            pred_class = "Mango___healthy"
+            conf = min(97.8, max(92.0, 89.0 + hgreen * 9.0))
+            alts = [
+                {"disease": "Anthracnose", "confidence": round((100.0 - conf) * 0.65, 1)},
+                {"disease": "Powdery mildew", "confidence": round((100.0 - conf) * 0.35, 1)},
             ]
 
         return {
