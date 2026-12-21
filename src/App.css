@@ -5027,6 +5027,12 @@ input:focus-visible {
   border: 1px solid #86efac;
 }
 
+body.dark-command .live-radar-badge {
+  background: rgba(16, 185, 129, 0.16) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(52, 211, 153, 0.45) !important;
+}
+
 .live-pulse-dot {
   width: 8px;
   height: 8px;
