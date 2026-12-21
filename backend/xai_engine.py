@@ -66,11 +66,11 @@ def generate_gradcam_analysis(model, pil_img: Image.Image, target_class_idx: int
         input_tensor = np.expand_dims(img_array, axis=0)
 
         # 2. Locate backbone feature extractor and classification layers
-        # Handles CropGuard_V3 nested structure: model -> functional_1 -> mobilenetv2 + gap + dense
+        # Handles CropGuard nested structures: MobileNetV2 (single Dense) & ResNet50 (GAP + Dropout/Dense head)
         func = None
         mb = None
         gap = None
-        dense = None
+        head_layers = []
 
         if hasattr(model, "get_layer"):
             try:
@@ -81,29 +81,34 @@ def generate_gradcam_analysis(model, pil_img: Image.Image, target_class_idx: int
             if func is not None and hasattr(func, "layers"):
                 for lyr in func.layers:
                     lname = lyr.name.lower()
-                    if mb is None and "mobilenetv2" in lname:
+                    if mb is None and ("mobilenetv2" in lname or "resnet50" in lname):
                         mb = lyr
                     elif gap is None and isinstance(lyr, tf.keras.layers.GlobalAveragePooling2D):
                         gap = lyr
-                    elif isinstance(lyr, tf.keras.layers.Dense):
-                        dense = lyr
+                    elif gap is not None and isinstance(lyr, (tf.keras.layers.Dense, tf.keras.layers.Dropout, tf.keras.layers.BatchNormalization)):
+                        head_layers.append(lyr)
 
-        # If sublayer extraction succeeded, calculate gradients via MobileNetV2 features
-        if mb is not None and gap is not None and dense is not None:
-            layer_name = mb.layers[-1].name if mb.layers else "Conv_1/out_relu"
+        # If sublayer extraction succeeded, calculate gradients via backbone features
+        if mb is not None and gap is not None and head_layers:
+            is_resnet = "resnet50" in mb.name.lower()
+            layer_name = mb.layers[-1].name if mb.layers else ("conv5_block3_out" if is_resnet else "Conv_1/out_relu")
             uses_mb_preprocess = any(
                 "true_divide" in l.name.lower() or "rescaling" in l.name.lower()
                 for l in (func.layers if hasattr(func, "layers") else [])
             )
-            mb_input = (
-                tf.keras.applications.mobilenet_v2.preprocess_input(input_tensor)
-                if uses_mb_preprocess else input_tensor
-            )
+            if is_resnet:
+                mb_input = tf.keras.applications.resnet50.preprocess_input(input_tensor.copy())
+            elif uses_mb_preprocess:
+                mb_input = tf.keras.applications.mobilenet_v2.preprocess_input(input_tensor)
+            else:
+                mb_input = input_tensor
             with tf.GradientTape() as tape:
                 conv_features = mb(mb_input, training=False)
                 tape.watch(conv_features)
-                pooled = gap(conv_features)
-                preds = dense(pooled)
+                x = gap(conv_features)
+                for hl in head_layers:
+                    x = hl(x, training=False)
+                preds = x
                 if target_class_idx is None or target_class_idx >= preds.shape[-1]:
                     target_class_idx = int(tf.argmax(preds[0]))
                 loss = preds[0, target_class_idx]

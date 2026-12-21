@@ -579,20 +579,40 @@ climate_alerts_collection = db["climate_alerts"]
 # AI MODEL
 # ============================================================
 
-MODEL_PATH = os.path.join(
+RESNET50_MODEL_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "pv_resnet50.keras"
+)
+RESNET50_CLASS_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "models",
+    "pv_classes.txt"
+)
+
+MOBILENET_MODEL_PATH = os.path.join(
     os.path.dirname(__file__),
     "models",
     "crop_disease_model.keras"
 )
-
-CLASS_PATH = os.path.join(
+MOBILENET_CLASS_PATH = os.path.join(
     os.path.dirname(__file__),
     "models",
     "disease_classes.txt"
 )
 
+USE_RESNET50 = (
+    os.environ.get("CROPGUARD_USE_RESNET50", "1") != "0"
+    and os.path.exists(RESNET50_MODEL_PATH)
+    and os.path.exists(RESNET50_CLASS_PATH)
+)
 
-print("Loading AI model...")
+MODEL_PATH = RESNET50_MODEL_PATH if USE_RESNET50 else MOBILENET_MODEL_PATH
+CLASS_PATH = RESNET50_CLASS_PATH if USE_RESNET50 else MOBILENET_CLASS_PATH
+CORE_MODEL_IS_RESNET50 = USE_RESNET50
+CORE_INPUT_SIZE = (224, 224) if CORE_MODEL_IS_RESNET50 else (128, 128)
+
+print(f"Loading AI model ({'ResNet50 224x224' if CORE_MODEL_IS_RESNET50 else 'MobileNetV2 128x128'})...")
 
 model = tf.keras.models.load_model(MODEL_PATH)
 
@@ -3864,28 +3884,15 @@ def predict():
                 "message": non_plant_msg
             }), 422
 
-        v1_pil = load_img(
-            temp_path,
-            target_size=(128, 128),
-            keep_aspect_ratio=True
+        tta_batch = build_tta_batch(raw_pil, temp_path, target_size=CORE_INPUT_SIZE)
+        core_tta_batch = (
+            tf.keras.applications.resnet50.preprocess_input(tta_batch.copy())
+            if CORE_MODEL_IS_RESNET50
+            else tta_batch
         )
-        arr_1 = img_to_array(v1_pil)
-
-        v2_pil = v1_pil.transpose(Image.FLIP_LEFT_RIGHT)
-        arr_2 = img_to_array(v2_pil)
-
-        # Smart ExG leaf-tight crop (reduces background soil/sky clutter)
-        v3_pil = smart_leaf_crop(raw_pil)
-        arr_3 = img_to_array(v3_pil)
-
-        enhancer = ImageEnhance.Contrast(v1_pil)
-        v4_pil = enhancer.enhance(1.15)
-        arr_4 = img_to_array(v4_pil)
-
-        tta_batch = np.stack([arr_1, arr_2, arr_3, arr_4], axis=0)
 
         # Base model inference across all 4 views (averaged)
-        tta_preds = model.predict(tta_batch, verbose=0)
+        tta_preds = model.predict(core_tta_batch, verbose=0)
         prediction = np.mean(tta_preds, axis=0)
 
         # OOD guard for green-tinted non-plant scenes (e.g., green shirt portrait / green wall)
@@ -3922,7 +3929,11 @@ def predict():
             regional_cnn_crops = {"Chilli", "Groundnut", "Onion"}
             active_sub_model = None
             active_sub_classes = []
-            sub_tta_batch = tta_batch
+            sub_tta_batch = (
+                build_tta_batch(raw_pil, temp_path, target_size=(128, 128))
+                if CORE_MODEL_IS_RESNET50
+                else tta_batch
+            )
 
             if canonical_indian_crop in rw_cnn_crops and rice_wheat_model is not None and rice_wheat_classes:
                 active_sub_model = rice_wheat_model
@@ -4164,7 +4175,12 @@ def predict():
         # ----------------------------------------------------
         if crop_prefix == "Tomato___" and tomato_model is not None:
             try:
-                v4_preds = tomato_model.predict(tta_batch, verbose=0)
+                tomato_tta_batch = (
+                    build_tta_batch(raw_pil, temp_path, target_size=(128, 128))
+                    if CORE_MODEL_IS_RESNET50
+                    else tta_batch
+                )
+                v4_preds = tomato_model.predict(tomato_tta_batch, verbose=0)
                 v4_pred = np.mean(v4_preds, axis=0)
                 v4_to_v5_map = {
                     "early_blight": "Tomato___Early_blight",
