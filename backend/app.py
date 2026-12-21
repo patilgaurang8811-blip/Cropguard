@@ -3975,7 +3975,7 @@ def predict():
             best_indian_global_idx = None
             use_indian_sub_cnn = os.environ.get("CROPGUARD_INDIAN_CNN", "0") == "1"
 
-            if use_indian_sub_cnn and active_sub_model is not None and active_sub_classes:
+            if use_indian_sub_cnn and active_sub_is_resnet50 and active_sub_model is not None and active_sub_classes:
                 ind_prefix = f"{canonical_indian_crop}___"
                 ind_cands = [i for i, c in enumerate(active_sub_classes) if c.startswith(ind_prefix)]
                 if ind_cands:
@@ -4027,6 +4027,24 @@ def predict():
                                 cl = active_sub_classes[gi].lower()
                                 if "healthy" in cl:
                                     norm_p[ci] *= 0.05
+                                elif canonical_indian_crop == "Rice":
+                                    if "blast" in cl and (ff["blast_grey_ratio"] >= 0.008 or ff["spindle_lesion_count"] >= 2):
+                                        norm_probs_val = max(norm_p[ci], 0.25) * 4.0
+                                        norm_p[ci] = norm_probs_val
+                                    elif "brown_spot" in cl and ff["circular_lesion_count"] >= 6 and ff["blast_grey_ratio"] < 0.006:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 3.0
+                                    elif ("tungro" in cl or "blight" in cl) and ff["chlorosis_ratio"] >= 0.08:
+                                        norm_p[ci] = max(norm_p[ci], 0.20) * 2.5
+                                elif canonical_indian_crop == "Groundnut":
+                                    if "rust" in cl and ff["rust_pustule_ratio"] >= 0.006:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.0
+                                    elif "leaf_spot" in cl and ff["circular_lesion_count"] >= 6:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 3.0
+                                elif canonical_indian_crop == "Chilli":
+                                    if "leaf_curl" in cl and ff["rugosity"] >= 180.0:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 3.5
+                                    elif "leaf_spot" in cl and ff["circular_lesion_count"] >= 5:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 3.0
                                 elif canonical_indian_crop == "Wheat":
                                     if "yellow_rust" in cl and ff["directional_stripe_score"] > 1.22 and ff["rust_pustule_ratio"] > 0.004 and ff["white_mildew_ratio"] < 0.010:
                                         norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
@@ -4223,8 +4241,9 @@ def predict():
                     if mapped_name:
                         for cand_idx, orig_class_idx in enumerate(candidate_indices):
                             if class_names[orig_class_idx] == mapped_name:
-                                # Blend 45% V5 general + 55% V4 blight specialist
-                                norm_probs[cand_idx] = 0.45 * norm_probs[cand_idx] + 0.55 * float(v4_pred[i4])
+                                # When ResNet50 (98.5% val) is active, let it lead (75/25) instead of 128x128 MobileNetV2
+                                w_core = 0.75 if CORE_MODEL_IS_RESNET50 else 0.45
+                                norm_probs[cand_idx] = w_core * norm_probs[cand_idx] + (1.0 - w_core) * float(v4_pred[i4])
                 norm_probs = norm_probs / np.sum(norm_probs)
             except Exception as ens_err:
                 print(f"Warning in tomato specialist ensemble: {ens_err}")
@@ -4344,8 +4363,31 @@ def predict():
             if has_physical_lesions:
                 # 1. False-Healthy Suppression: If the leaf has physical lesions, suppress Healthy
                 for cand_idx, orig_class_idx in enumerate(candidate_indices):
-                    if "healthy" in class_names[orig_class_idx].lower():
+                    cl = class_names[orig_class_idx].lower()
+                    if "healthy" in cl:
                         norm_probs[cand_idx] *= 0.02
+                        continue
+
+                    # 1b. Disease-Specific Foliar Alignment (ResNet50 + Foliar Vision Fusion)
+                    if "powdery_mildew" in cl:
+                        if foliar_features["white_mildew_ratio"] >= 0.015:
+                            norm_probs[cand_idx] *= 4.0
+                        elif foliar_features["white_mildew_ratio"] < 0.002 and foliar_features["necrosis_ratio"] >= 0.02:
+                            norm_probs[cand_idx] *= 0.45
+                    elif "rust" in cl:
+                        if foliar_features["rust_pustule_ratio"] >= 0.006:
+                            norm_probs[cand_idx] *= 3.5
+                    elif any(k in cl for k in ["septoria_leaf_spot", "bacterial_spot", "leaf_spot", "target_spot"]):
+                        if foliar_features["circular_lesion_count"] >= 10 and foliar_features["max_lesion_ratio"] < 0.04:
+                            norm_probs[cand_idx] *= 2.8
+                    elif "early_blight" in cl or "late_blight" in cl:
+                        if foliar_features["max_lesion_ratio"] >= 0.05 and foliar_features["necrosis_ratio"] >= 0.04:
+                            norm_probs[cand_idx] *= 2.2
+                        elif "late_blight" in cl and foliar_features["circular_lesion_count"] >= 10 and foliar_features["max_lesion_ratio"] < 0.04:
+                            norm_probs[cand_idx] *= 0.70
+                    elif any(k in cl for k in ["yellow_leaf_curl", "mosaic", "haunglongbing"]):
+                        if foliar_features["chlorosis_ratio"] >= 0.08 and foliar_features["necrosis_ratio"] < 0.025:
+                            norm_probs[cand_idx] *= 2.5
                 prob_s = np.sum(norm_probs)
                 if prob_s > 0:
                     norm_probs = norm_probs / prob_s
