@@ -1,0 +1,3 @@
+Chickpea___Ascochyta_blight
+Chickpea___Fusarium_wilt
+Chickpea___healthy

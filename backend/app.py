@@ -800,6 +800,9 @@ cotton_model, cotton_classes = _load_crop_resnet50("cotton_resnet50.keras", "cot
 mango_model, mango_classes = _load_crop_resnet50("mango_resnet50.keras", "mango_classes.txt", "Mango")
 sugarcane_model, sugarcane_classes = _load_crop_resnet50("sugarcane_resnet50.keras", "sugarcane_classes.txt", "Sugarcane")
 soybean_model, soybean_classes = _load_crop_resnet50("soybean_resnet50.keras", "soybean_classes.txt", "Soybean")
+okra_model, okra_classes = _load_crop_resnet50("okra_resnet50.keras", "okra_classes.txt", "Okra")
+mustard_model, mustard_classes = _load_crop_resnet50("mustard_resnet50.keras", "mustard_classes.txt", "Mustard")
+chickpea_model, chickpea_classes = _load_crop_resnet50("chickpea_resnet50.keras", "chickpea_classes.txt", "Chickpea")
 
 INDIAN_DISEASE_ALIASES = {
     "Rice___blast": "Rice___Leaf_blast",
@@ -4250,6 +4253,21 @@ def predict():
                 active_sub_classes = soybean_classes
                 active_sub_is_resnet50 = True
                 sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+            elif canonical_indian_crop == "Okra" and okra_model is not None and okra_classes:
+                active_sub_model = okra_model
+                active_sub_classes = okra_classes
+                active_sub_is_resnet50 = True
+                sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+            elif canonical_indian_crop == "Mustard" and mustard_model is not None and mustard_classes:
+                active_sub_model = mustard_model
+                active_sub_classes = mustard_classes
+                active_sub_is_resnet50 = True
+                sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+            elif canonical_indian_crop == "Chickpea" and chickpea_model is not None and chickpea_classes:
+                active_sub_model = chickpea_model
+                active_sub_classes = chickpea_classes
+                active_sub_is_resnet50 = True
+                sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
             elif canonical_indian_crop in rw_cnn_crops and rice_wheat_model is not None and rice_wheat_classes:
                 active_sub_model = rice_wheat_model
                 active_sub_classes = rice_wheat_classes
@@ -4381,6 +4399,21 @@ def predict():
                                         _sc_spots = int(np.sum((_sc_sz >= 3) & (_sc_sz <= 180))) if _sc_n > 0 else 0
                                         if ((_sc_rr >= 0.008 and _sc_spots >= 8) or ff["rust_pustule_ratio"] >= 0.008) and ff["max_lesion_ratio"] < 0.030:
                                             norm_p[ci] = max(norm_p[ci], 0.30) * 6.0
+                                elif canonical_indian_crop == "Okra":
+                                    if "yellow_vein" in cl and ff["chlorosis_ratio"] >= 0.045:
+                                        norm_p[ci] = max(norm_p[ci], 0.30) * 4.5
+                                    elif "enation" in cl and ff["rugosity"] >= 550.0 and ff["chlorosis_ratio"] < 0.050:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 3.5
+                                elif canonical_indian_crop == "Mustard":
+                                    if "white_rust" in cl and ff["white_mildew_ratio"] >= 0.010:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.0
+                                    elif "alternaria" in cl and (ff["necrosis_ratio"] >= 0.015 or ff["circular_lesion_count"] >= 8):
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 3.0
+                                elif canonical_indian_crop == "Chickpea":
+                                    if "ascochyta" in cl and ff["circular_lesion_count"] >= 2 and ff["necrosis_ratio"] >= 0.010:
+                                        norm_p[ci] = max(norm_p[ci], 0.30) * 4.5
+                                    elif "fusarium" in cl and ff["chlorosis_ratio"] >= 0.10 and ff["necrosis_ratio"] < 0.025:
+                                        norm_p[ci] = max(norm_p[ci], 0.25) * 3.5
                                 elif canonical_indian_crop == "Onion":
                                     if "purple_blotch" in cl:
                                         _o_arr = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)

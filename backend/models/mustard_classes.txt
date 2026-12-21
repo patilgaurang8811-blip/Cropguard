@@ -1,0 +1,3 @@
+Mustard___Alternaria_blight
+Mustard___White_rust
+Mustard___healthy
