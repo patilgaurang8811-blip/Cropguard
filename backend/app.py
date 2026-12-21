@@ -799,6 +799,7 @@ def _load_crop_resnet50(model_filename, classes_filename, label):
 cotton_model, cotton_classes = _load_crop_resnet50("cotton_resnet50.keras", "cotton_classes.txt", "Cotton")
 mango_model, mango_classes = _load_crop_resnet50("mango_resnet50.keras", "mango_classes.txt", "Mango")
 sugarcane_model, sugarcane_classes = _load_crop_resnet50("sugarcane_resnet50.keras", "sugarcane_classes.txt", "Sugarcane")
+soybean_model, soybean_classes = _load_crop_resnet50("soybean_resnet50.keras", "soybean_classes.txt", "Soybean")
 
 INDIAN_DISEASE_ALIASES = {
     "Rice___blast": "Rice___Leaf_blast",
@@ -806,6 +807,8 @@ INDIAN_DISEASE_ALIASES = {
     "Cotton___fussarium_wilt": "Cotton___Fusarium_wilt",
     "Sugarcane___RedRot": "Sugarcane___Red_rot",
     "Sugarcane___Yellow": "Sugarcane___Yellow_leaf",
+    "Soybean___Soyabean_Mosaic": "Soybean___Yellow_mosaic_virus",
+    "Soybean___Soyabean_Rust": "Soybean___Rust",
     "Wheat___Mildew": "Wheat___Powdery_mildew",
     "Chilli___Chilli_Anthracnos": "Chilli___Anthracnose_fruit_rot",
     "Chilli___Chilli_Leaf_Curl_Virus": "Chilli___Leaf_curl_virus",
@@ -2391,6 +2394,21 @@ DISEASE_INFO = {
         "prevention": [
             "Use meristem-derived virus-free seed cane.",
             "Maintain balanced potassium nutrition and field hygiene."
+        ]
+    },
+    "Soybean___Caterpillar_and_Semilooper_Pest_Attack": {
+        "severity": "High",
+        "symptoms": [
+            "Irregular chewed holes and skeletonized leaves caused by green semilooper or tobacco caterpillar feeding.",
+            "Defoliation of upper canopy during vegetative and pod-filling stages."
+        ],
+        "treatment": [
+            "Spray Chlorantraniliprole 18.5% SC (0.3 ml/L) or Emamectin Benzoate 5% SG (0.4 g/L).",
+            "Install pheromone traps (5/acre) and bird perches to suppress larvae."
+        ],
+        "prevention": [
+            "Deep summer ploughing to expose pupae.",
+            "Monitor undersides of leaves weekly for early-instar larvae."
         ]
     }
 }
@@ -4227,6 +4245,11 @@ def predict():
                 active_sub_classes = sugarcane_classes
                 active_sub_is_resnet50 = True
                 sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
+            elif canonical_indian_crop == "Soybean" and soybean_model is not None and soybean_classes:
+                active_sub_model = soybean_model
+                active_sub_classes = soybean_classes
+                active_sub_is_resnet50 = True
+                sub_tta_batch = tta_batch if CORE_MODEL_IS_RESNET50 else build_tta_batch(raw_pil, temp_path, target_size=(224, 224))
             elif canonical_indian_crop in rw_cnn_crops and rice_wheat_model is not None and rice_wheat_classes:
                 active_sub_model = rice_wheat_model
                 active_sub_classes = rice_wheat_classes
@@ -4247,7 +4270,9 @@ def predict():
             use_indian_sub_cnn = os.environ.get("CROPGUARD_INDIAN_CNN", "1") == "1"
 
             # Sugarcane Smut whip foliar guard (5-class Sugarcane ResNet50 dataset excludes Smut)
+            # Soybean Healthy foliar guard (3-class Soybean ResNet50 dataset excludes Healthy)
             sugarcane_smut_override = False
+            soybean_healthy_override = False
             if canonical_indian_crop == "Sugarcane":
                 try:
                     _sc_ff = extract_foliar_pathology_features(raw_pil)
@@ -4255,8 +4280,15 @@ def predict():
                         sugarcane_smut_override = True
                 except Exception:
                     pass
+            elif canonical_indian_crop == "Soybean":
+                try:
+                    _sb_ff = extract_foliar_pathology_features(raw_pil)
+                    if _sb_ff["healthy_green_ratio"] >= 0.72 and _sb_ff["necrosis_ratio"] < 0.015 and _sb_ff["chlorosis_ratio"] < 0.025 and _sb_ff["rust_pustule_ratio"] < 0.004 and _sb_ff["lesion_count"] <= 4:
+                        soybean_healthy_override = True
+                except Exception:
+                    pass
 
-            if use_indian_sub_cnn and not sugarcane_smut_override and active_sub_is_resnet50 and active_sub_model is not None and active_sub_classes:
+            if use_indian_sub_cnn and not sugarcane_smut_override and not soybean_healthy_override and active_sub_is_resnet50 and active_sub_model is not None and active_sub_classes:
                 ind_prefix = f"{canonical_indian_crop}___"
                 ind_cands = [i for i, c in enumerate(active_sub_classes) if c.startswith(ind_prefix)]
                 if ind_cands:
