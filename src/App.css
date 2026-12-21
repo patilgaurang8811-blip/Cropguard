@@ -4044,6 +4044,16 @@ input:focus-visible {
   border-radius: 8px;
 }
 
+body.dark-command .dossier-tag-pill {
+  color: #f8fafc !important;
+}
+
+body.dark-command .dossier-slip-id {
+  background: #1d3428 !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(110, 231, 183, 0.26) !important;
+}
+
 .dossier-quick-actions {
   display: flex;
   align-items: center;
