@@ -4403,11 +4403,11 @@ def predict():
                                         norm_p[ci] = max(norm_p[ci], 0.25) * 3.0
                                 elif canonical_indian_crop == "Wheat":
                                     if "yellow_rust" in cl and ff["directional_stripe_score"] > 1.22 and ff["rust_pustule_ratio"] > 0.004 and ff["white_mildew_ratio"] < 0.010:
-                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
+                                        norm_p[ci] *= 2.2
                                     elif "brown_rust" in cl and ff["rust_pustule_ratio"] > 0.005 and ff["directional_stripe_score"] <= 1.22:
-                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.0
+                                        norm_p[ci] *= 2.0
                                     elif "tan_spot" in cl and ff["necrosis_ratio"] >= 0.020 and ff["circular_lesion_count"] >= 4 and ff["rust_pustule_ratio"] < 0.006 and ff["white_mildew_ratio"] < 0.005:
-                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.0
+                                        norm_p[ci] *= 2.0
                                     elif "mildew" in cl and ff["white_mildew_ratio"] >= 0.005 and ff["rust_pustule_ratio"] < 0.004:
                                         norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
                                 elif canonical_indian_crop == "Sugarcane":
