@@ -4402,10 +4402,32 @@ def predict():
                                     elif "leaf_spot" in cl and ff["circular_lesion_count"] >= 5:
                                         norm_p[ci] = max(norm_p[ci], 0.25) * 3.0
                                 elif canonical_indian_crop == "Wheat":
-                                    if "yellow_rust" in cl and ff["directional_stripe_score"] > 1.22 and ff["rust_pustule_ratio"] > 0.004 and ff["white_mildew_ratio"] < 0.010:
-                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
-                                    elif "brown_rust" in cl and ff["rust_pustule_ratio"] > 0.005 and ff["directional_stripe_score"] <= 1.22:
-                                        norm_p[ci] = max(norm_p[ci], 0.25) * 4.0
+                                    _wh_arr = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)
+                                    _wr, _wg, _wb = _wh_arr[:, :, 0], _wh_arr[:, :, 1], _wh_arr[:, :, 2]
+                                    _w_br = (_wr + _wg + _wb) / 3.0
+                                    _w_g = (_wg > _wr * 1.02) & (_wg > _wb * 1.02) & ((2.0 * _wg - _wr - _wb) > 5.0)
+                                    _w_can = ndi.binary_fill_holes(ndi.binary_closing(_w_g, structure=ndi.generate_binary_structure(2, 2), iterations=3))
+                                    _w_fng = _w_can & (~_w_g)
+                                    _w_area = max(50.0, float(np.sum(_w_can)))
+                                    _wh_dark_rust = float(np.sum(_w_fng & (_wr > 55.0) & (_wr < 145.0) & (_wg < 85.0) & (_wb < 65.0) & (_wr > _wb + 14.0) & (_w_br < 105.0))) / _w_area
+                                    _wh_stripe = ff["directional_stripe_score"] > 1.20 and (ff["rust_pustule_ratio"] >= 0.003 or ff["chlorosis_ratio"] >= 0.045)
+
+                                    if "yellow_rust" in cl:
+                                        if _wh_stripe and ff["necrosis_ratio"] < 0.050 and ff["white_mildew_ratio"] < 0.012:
+                                            norm_p[ci] = max(norm_p[ci], 0.30) * 5.0
+                                        elif ff["necrosis_ratio"] >= 0.040 and ff["directional_stripe_score"] <= 1.15:
+                                            norm_p[ci] *= 0.35
+                                    elif "tan_spot" in cl:
+                                        if ff["necrosis_ratio"] >= 0.020 and ff["circular_lesion_count"] >= 4 and ff["directional_stripe_score"] <= 1.22 and ff["rust_pustule_ratio"] < 0.008:
+                                            norm_p[ci] = max(norm_p[ci], 0.30) * 4.5
+                                        elif _wh_stripe and ff["necrosis_ratio"] < 0.035:
+                                            norm_p[ci] *= 0.30
+                                    elif "black_rust" in cl:
+                                        if _wh_dark_rust >= 0.008 and ff["necrosis_ratio"] >= 0.020:
+                                            norm_p[ci] = max(norm_p[ci], 0.28) * 4.5
+                                    elif "brown_rust" in cl:
+                                        if ff["rust_pustule_ratio"] >= 0.004 and ff["directional_stripe_score"] <= 1.22 and _wh_dark_rust < 0.012:
+                                            norm_p[ci] = max(norm_p[ci], 0.28) * 4.2
                                     elif "mildew" in cl and ff["white_mildew_ratio"] >= 0.005 and ff["rust_pustule_ratio"] < 0.004:
                                         norm_p[ci] = max(norm_p[ci], 0.25) * 4.5
                                 elif canonical_indian_crop == "Sugarcane":
