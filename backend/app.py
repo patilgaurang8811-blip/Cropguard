@@ -4349,15 +4349,21 @@ def predict():
                             or ff["rust_pustule_ratio"] >= 0.005
                             or ff["white_mildew_ratio"] >= 0.005
                         )
-                        if clean_leaf:
+                        if clean_leaf and not (canonical_indian_crop == "Okra" and float(np.mean((np.array(raw_pil.convert("RGB").resize((128, 128)), dtype=np.float32)[:, :, 0] > 135.0) & (np.array(raw_pil.convert("RGB").resize((128, 128)), dtype=np.float32)[:, :, 1] > 140.0) & (np.array(raw_pil.convert("RGB").resize((128, 128)), dtype=np.float32)[:, :, 2] < 145.0))) >= 0.12):
                             for ci, gi in enumerate(ind_cands):
                                 if "healthy" in active_sub_classes[gi].lower():
                                     norm_p[ci] = max(norm_p[ci], 0.35) * 10.0
-                        elif has_lesions:
+                        elif has_lesions or canonical_indian_crop == "Okra":
+                            _ok_lime_y = 0.0
+                            if canonical_indian_crop == "Okra":
+                                _ok_arr = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)
+                                _okr, _okg, _okb = _ok_arr[:, :, 0], _ok_arr[:, :, 1], _ok_arr[:, :, 2]
+                                _ok_lime_y = float(np.mean((_okr > 135.0) & (_okg > 140.0) & (_okb < 145.0) & (_okr > _okb + 35.0) & (_okg > _okb + 40.0) & (_okr >= _okg * 0.80)))
                             for ci, gi in enumerate(ind_cands):
                                 cl = active_sub_classes[gi].lower()
                                 if "healthy" in cl:
-                                    norm_p[ci] *= 0.05
+                                    if has_lesions or _ok_lime_y >= 0.08:
+                                        norm_p[ci] *= 0.05
                                 elif canonical_indian_crop == "Rice":
                                     if "blast" in cl and (ff["blast_grey_ratio"] >= 0.008 or ff["spindle_lesion_count"] >= 2):
                                         norm_probs_val = max(norm_p[ci], 0.25) * 4.0
@@ -4400,11 +4406,11 @@ def predict():
                                         if ((_sc_rr >= 0.008 and _sc_spots >= 8) or ff["rust_pustule_ratio"] >= 0.008) and ff["max_lesion_ratio"] < 0.030:
                                             norm_p[ci] = max(norm_p[ci], 0.30) * 6.0
                                 elif canonical_indian_crop == "Okra":
-                                    if "yellow_vein" in cl and ff["chlorosis_ratio"] >= 0.025:
-                                        norm_p[ci] = max(norm_p[ci], 0.35) * (6.0 if ff["chlorosis_ratio"] >= 0.035 else 4.5)
+                                    if "yellow_vein" in cl and (ff["chlorosis_ratio"] >= 0.025 or _ok_lime_y >= 0.08):
+                                        norm_p[ci] = max(norm_p[ci], 0.35) * (6.0 if (ff["chlorosis_ratio"] >= 0.035 or _ok_lime_y >= 0.12) else 4.5)
                                     elif "enation" in cl:
-                                        if ff["chlorosis_ratio"] >= 0.025:
-                                            norm_p[ci] *= 0.25
+                                        if ff["chlorosis_ratio"] >= 0.025 or _ok_lime_y >= 0.08:
+                                            norm_p[ci] *= 0.20
                                         elif ff["rugosity"] >= 550.0:
                                             norm_p[ci] = max(norm_p[ci], 0.25) * 3.5
                                 elif canonical_indian_crop == "Mustard":
