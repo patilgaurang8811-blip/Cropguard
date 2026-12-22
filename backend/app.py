@@ -4211,7 +4211,9 @@ def predict():
 
         # OOD guard for green-tinted non-plant scenes (e.g., green shirt portrait / green wall)
         raw_max_prob = float(np.max(prediction))
-        if (
+        botanical_total = plant_metrics["foliage_pct"] + plant_metrics.get("wilted_yellow_pct", 0.0)
+        confirmed_plant_gate = plant_metrics.get("plant_gate_prob", 0.0) >= 0.75 and botanical_total >= 40.0
+        if (not confirmed_plant_gate) and (
             (plant_metrics["skin_pct"] > 28.0 and raw_max_prob < 0.55)
             or (plant_metrics["foliage_pct"] < 10.0 and raw_max_prob < 0.30)
         ):
@@ -4436,10 +4438,14 @@ def predict():
                                     elif "alternaria" in cl and (ff["necrosis_ratio"] >= 0.015 or ff["circular_lesion_count"] >= 8):
                                         norm_p[ci] = max(norm_p[ci], 0.25) * 3.0
                                 elif canonical_indian_crop == "Chickpea":
-                                    if "ascochyta" in cl and ff["circular_lesion_count"] >= 2 and ff["necrosis_ratio"] >= 0.010:
-                                        norm_p[ci] = max(norm_p[ci], 0.30) * 4.5
-                                    elif "fusarium" in cl and ff["chlorosis_ratio"] >= 0.10 and ff["necrosis_ratio"] < 0.025:
-                                        norm_p[ci] = max(norm_p[ci], 0.25) * 3.5
+                                    _cp_wilted = plant_metrics.get("wilted_yellow_pct", 0.0) >= 8.0 or ff["chlorosis_ratio"] >= 0.06
+                                    if "fusarium" in cl and _cp_wilted and ff["max_lesion_ratio"] < 0.025:
+                                        norm_p[ci] = max(norm_p[ci], 0.35) * 6.0
+                                    elif "ascochyta" in cl:
+                                        if _cp_wilted and ff["max_lesion_ratio"] < 0.025:
+                                            norm_p[ci] *= 0.30
+                                        elif ff["circular_lesion_count"] >= 2 and ff["necrosis_ratio"] >= 0.010:
+                                            norm_p[ci] = max(norm_p[ci], 0.30) * 4.5
                                 elif canonical_indian_crop == "Onion":
                                     if "purple_blotch" in cl:
                                         _o_arr = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)
