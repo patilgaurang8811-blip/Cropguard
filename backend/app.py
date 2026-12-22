@@ -2993,44 +2993,44 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
         sc_rust_spots = int(np.sum((sc_sizes >= 3) & (sc_sizes <= 180))) if sc_n > 0 else 0
 
         # 1. Clean healthy check: clean green foliage, minimal necrosis/chlorosis, no red rot, no whip
-        if f.get("carmine_count", 0) < 150 and f.get("stalk_count", 0) < 200 and f["necrosis_ratio"] < 0.018 and f["chlorosis_ratio"] < 0.030 and f["healthy_green_ratio"] >= 0.62 and f["rust_pustule_ratio"] < 0.003 and sc_rust_ratio < 0.006:
+        if f.get("carmine_count", 0) < 250 and f["red_rot_ratio"] < 0.015 and f["necrosis_ratio"] < 0.018 and f["chlorosis_ratio"] < 0.030 and f["healthy_green_ratio"] >= 0.62 and f["rust_pustule_ratio"] < 0.003 and sc_rust_ratio < 0.006:
             pred_class = "Sugarcane___healthy"
             conf = min(97.8, max(93.5, 97.5))
             alts = [
                 {"disease": "Smut", "confidence": 1.5},
                 {"disease": "Red rot", "confidence": 1.0}
             ]
-        # 2. Rust: distinct punctate orange/reddish-brown raised pustules peppered along leaf blade (not large smut whip)
-        elif ((f["rust_pustule_ratio"] >= 0.008 and f["lesion_count"] >= 10) or f["rust_pustule_ratio"] >= 0.018 or (sc_rust_ratio >= 0.008 and sc_rust_spots >= 8 and f.get("carmine_count", 0) < 400)) and f["max_lesion_ratio"] < 0.030:
+        # 2. Smut / Whip Smut: long black/brown curved whip structure + chlorotic foliage
+        elif (f["max_lesion_ratio"] >= 0.030 or (f["max_lesion_ratio"] >= 0.022 and f["chlorosis_ratio"] >= 0.060)) and f.get("carmine_count", 0) < 400 and f["red_rot_ratio"] < 0.025:
+            pred_class = "Sugarcane___Smut"
+            conf = min(96.9, max(88.5, 96.2))
+            alts = [
+                {"disease": "Wilt", "confidence": round((100.0 - conf) * 0.65, 1)},
+                {"disease": "Grassy shoot", "confidence": round((100.0 - conf) * 0.35, 1)}
+            ]
+        # 3. Rust: distinct punctate orange/reddish-brown raised pustules peppered along leaf blade
+        elif ((f["rust_pustule_ratio"] >= 0.008 and f["lesion_count"] >= 10) or f["rust_pustule_ratio"] >= 0.018 or (sc_rust_ratio >= 0.008 and sc_rust_spots >= 8)) and f.get("carmine_count", 0) < 400 and f["red_rot_ratio"] < 0.025 and f["max_lesion_ratio"] < 0.030:
             pred_class = "Sugarcane___Rust"
             conf = min(96.9, max(88.5, 95.8))
             alts = [
                 {"disease": "Red rot", "confidence": round((100.0 - conf) * 0.65, 1)},
                 {"disease": "Smut", "confidence": round((100.0 - conf) * 0.35, 1)}
             ]
-        # 3. Red Rot: characteristic carmine-red stalk pith discoloration or continuous red midrib lesions
-        elif f.get("carmine_count", 0) >= 400 or f.get("stalk_count", 0) >= 450 or (f.get("stalk_count", 0) >= 200 and f["necrosis_ratio"] >= 0.10):
+        # 4. Red Rot: characteristic carmine-red stalk pith discoloration or continuous red midrib lesions
+        elif f.get("carmine_count", 0) >= 400 or f["red_rot_ratio"] >= 0.025 or (f.get("stalk_count", 0) >= 600 and f["necrosis_ratio"] >= 0.12 and sc_rust_spots < 8):
             pred_class = "Sugarcane___Red_rot"
             conf = min(96.9, max(88.5, 96.5))
             alts = [
                 {"disease": "Smut", "confidence": round((100.0 - conf) * 0.65, 1)},
                 {"disease": "Wilt", "confidence": round((100.0 - conf) * 0.35, 1)}
             ]
-        # 3b. Mild Rust fallback
-        elif f["rust_pustule_ratio"] >= 0.005:
+        # 4b. Mild Rust fallback
+        elif f["rust_pustule_ratio"] >= 0.005 or (sc_rust_ratio >= 0.006 and sc_rust_spots >= 6):
             pred_class = "Sugarcane___Rust"
             conf = min(96.9, max(88.5, 95.2))
             alts = [
                 {"disease": "Red rot", "confidence": round((100.0 - conf) * 0.65, 1)},
                 {"disease": "Smut", "confidence": round((100.0 - conf) * 0.35, 1)}
-            ]
-        # 4. Smut / Whip Smut: long black curved whip structure, chlorotic erect narrow leaves
-        elif f["max_lesion_ratio"] >= 0.022 and (f["chlorosis_ratio"] >= 0.012 or f["necrosis_ratio"] >= 0.025):
-            pred_class = "Sugarcane___Smut"
-            conf = min(96.9, max(88.5, 96.2))
-            alts = [
-                {"disease": "Wilt", "confidence": round((100.0 - conf) * 0.65, 1)},
-                {"disease": "Grassy shoot", "confidence": round((100.0 - conf) * 0.35, 1)}
             ]
         # 5. Grassy Shoot Disease (GSD): dense bunch of thin, pale-yellow to albino white grassy tillers
         elif f["chlorosis_ratio"] >= 0.070 and f["max_lesion_ratio"] < 0.012 and f["necrosis_ratio"] < 0.030:
@@ -4297,7 +4297,7 @@ def predict():
             if canonical_indian_crop == "Sugarcane":
                 try:
                     _sc_ff = extract_foliar_pathology_features(raw_pil)
-                    if _sc_ff["max_lesion_ratio"] >= 0.030 and (_sc_ff["chlorosis_ratio"] >= 0.012 or _sc_ff["necrosis_ratio"] >= 0.025) and _sc_ff.get("carmine_count", 0) < 400:
+                    if (_sc_ff["max_lesion_ratio"] >= 0.030 or (_sc_ff["max_lesion_ratio"] >= 0.022 and _sc_ff["chlorosis_ratio"] >= 0.060)) and _sc_ff.get("carmine_count", 0) < 400 and _sc_ff["red_rot_ratio"] < 0.025:
                         sugarcane_smut_override = True
                 except Exception:
                     pass
