@@ -16,14 +16,85 @@ import time
 import uuid
 import re
 import smtplib
+import base64
+import io
 from email.message import EmailMessage
 import scipy.ndimage as ndi
 from xai_engine import generate_gradcam_analysis
 from severity_engine import generate_severity_assessment
 from climate_alerts import evaluate_climate_shifts
 
+# Load .env file if present (e.g. GEMINI_API_KEY)
+_ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env")
+if os.path.exists(_ENV_PATH):
+    try:
+        with open(_ENV_PATH, "r", encoding="utf-8") as _ef:
+            for _line in _ef:
+                _line = _line.strip()
+                if _line and not _line.startswith("#") and "=" in _line:
+                    _ek, _ev = _line.split("=", 1)
+                    os.environ.setdefault(_ek.strip(), _ev.strip().strip('"').strip("'"))
+    except Exception:
+        pass
+
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_VISION_MODEL = os.environ.get("GEMINI_VISION_MODEL", "gemini-3.5-flash-lite").strip()
+
 app = Flask(__name__)
 CORS(app)
+
+
+def verify_with_gemini_vision(raw_pil, crop_name, allowed_classes, tier1_class, tier1_conf):
+    """
+    Tier-2 Vision-Language Verifier (Gemini Vision).
+    Only refines Tier-1 ResNet50 + Foliar predictions when GEMINI_API_KEY is configured;
+    always falls back cleanly to Tier-1 on timeout or error.
+    """
+    if not GEMINI_API_KEY or not allowed_classes:
+        return None, None
+    try:
+        img = raw_pil.convert("RGB")
+        img.thumbnail((512, 512), Image.Resampling.BILINEAR)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+        allowed_list = list(dict.fromkeys(allowed_classes))
+        prompt = (
+            f"You are an expert agricultural plant pathologist. Inspect this {crop_name} plant/leaf image carefully. "
+            f"Our Tier-1 ResNet50 + foliar model predicted '{tier1_class}' ({tier1_conf:.1f}%). "
+            f"Choose the single most accurate diagnosis strictly from this exact list: {json.dumps(allowed_list)}. "
+            f"Respond ONLY with JSON: {{\"predicted_class\": \"<exact string from list>\", \"confidence\": <number 78..97>}}."
+        )
+        payload = {
+            "contents": [{
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": b64}}
+                ]
+            }],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1}
+        }
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_VISION_MODEL}:generateContent?key={GEMINI_API_KEY}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+        cand = str(parsed.get("predicted_class", "")).strip()
+        conf = float(parsed.get("confidence", 90.0))
+        conf = max(78.0, min(97.5, conf))
+        for ac in allowed_list:
+            if ac.lower() == cand.lower():
+                return ac, conf
+    except Exception as _gerr:
+        print(f"Tier-2 Gemini verifier skipped: {_gerr}")
+    return None, None
 
 
 # ============================================================
@@ -4510,6 +4581,23 @@ def predict():
                 alternatives = indian_eval["alternatives"]
                 ambiguity_note = indian_eval.get("ambiguity_note")
 
+            # Tier-2 Vision Verifier for Regional / Indian crops (keeps Tier-1 ResNet50 + Foliar + XAI/PDI)
+            _allowed_ind = []
+            if active_sub_classes:
+                _allowed_ind.extend([c for c in active_sub_classes if c.startswith(f"{canonical_indian_crop}___")])
+            for _ic_cand in DISEASE_INFO.keys():
+                if _ic_cand.startswith(f"{canonical_indian_crop}___") and _ic_cand not in _allowed_ind:
+                    _allowed_ind.append(_ic_cand)
+            _v_cls, _v_conf = verify_with_gemini_vision(
+                raw_pil, canonical_indian_crop, _allowed_ind, predicted_class, confidence
+            )
+            if _v_cls:
+                predicted_class = _v_cls
+                confidence = _v_conf
+                ambiguity_note = None
+                if used_indian_cnn and active_sub_classes and _v_cls in active_sub_classes:
+                    best_indian_global_idx = active_sub_classes.index(_v_cls)
+
             crop_name = canonical_indian_crop
             raw_d_part = predicted_class.split("___")[-1]
             if raw_d_part.startswith("Chilli__"):
@@ -4802,6 +4890,17 @@ def predict():
         best_cand_idx = int(np.argmax(norm_probs))
         predicted_index = candidate_indices[best_cand_idx]
         raw_conf = float(norm_probs[best_cand_idx]) * 100
+
+        # Tier-2 Vision Verifier only when PlantVillage ResNet50 has low raw confidence (< 75%)
+        if raw_conf < 75.0:
+            _pv_allowed = [class_names[i] for i in candidate_indices]
+            _pv_crop = selected_crop if (selected_crop and selected_crop != "Auto-Detect") else class_names[predicted_index].split("___")[0]
+            _v_pv_cls, _v_pv_conf = verify_with_gemini_vision(
+                raw_pil, _pv_crop, _pv_allowed, class_names[predicted_index], raw_conf
+            )
+            if _v_pv_cls and _v_pv_cls in class_names:
+                predicted_index = class_names.index(_v_pv_cls)
+                raw_conf = max(raw_conf, _v_pv_conf)
 
         # Empirical confidence calibration
         if is_physically_clean:
