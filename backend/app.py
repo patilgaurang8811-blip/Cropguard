@@ -39,6 +39,7 @@ if os.path.exists(_ENV_PATH):
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_VISION_MODEL = os.environ.get("GEMINI_VISION_MODEL", "gemini-3.5-flash-lite").strip()
+TIER2_CONF_THRESHOLD = float(os.environ.get("CROPGUARD_TIER2_THRESH", "65.0"))
 
 app = Flask(__name__)
 CORS(app)
@@ -4581,22 +4582,23 @@ def predict():
                 alternatives = indian_eval["alternatives"]
                 ambiguity_note = indian_eval.get("ambiguity_note")
 
-            # Tier-2 Vision Verifier for Regional / Indian crops (keeps Tier-1 ResNet50 + Foliar + XAI/PDI)
-            _allowed_ind = []
-            if active_sub_classes:
-                _allowed_ind.extend([c for c in active_sub_classes if c.startswith(f"{canonical_indian_crop}___")])
-            for _ic_cand in DISEASE_INFO.keys():
-                if _ic_cand.startswith(f"{canonical_indian_crop}___") and _ic_cand not in _allowed_ind:
-                    _allowed_ind.append(_ic_cand)
-            _v_cls, _v_conf = verify_with_gemini_vision(
-                raw_pil, canonical_indian_crop, _allowed_ind, predicted_class, confidence
-            )
-            if _v_cls:
-                predicted_class = _v_cls
-                confidence = _v_conf
-                ambiguity_note = None
-                if used_indian_cnn and active_sub_classes and _v_cls in active_sub_classes:
-                    best_indian_global_idx = active_sub_classes.index(_v_cls)
+            # Tier-2 Vision Verifier for Regional / Indian crops ONLY when Tier-1 ResNet50 confidence < TIER2_CONF_THRESHOLD
+            if confidence < TIER2_CONF_THRESHOLD:
+                _allowed_ind = []
+                if active_sub_classes:
+                    _allowed_ind.extend([c for c in active_sub_classes if c.startswith(f"{canonical_indian_crop}___")])
+                for _ic_cand in DISEASE_INFO.keys():
+                    if _ic_cand.startswith(f"{canonical_indian_crop}___") and _ic_cand not in _allowed_ind:
+                        _allowed_ind.append(_ic_cand)
+                _v_cls, _v_conf = verify_with_gemini_vision(
+                    raw_pil, canonical_indian_crop, _allowed_ind, predicted_class, confidence
+                )
+                if _v_cls:
+                    predicted_class = _v_cls
+                    confidence = _v_conf
+                    ambiguity_note = None
+                    if used_indian_cnn and active_sub_classes and _v_cls in active_sub_classes:
+                        best_indian_global_idx = active_sub_classes.index(_v_cls)
 
             crop_name = canonical_indian_crop
             raw_d_part = predicted_class.split("___")[-1]
