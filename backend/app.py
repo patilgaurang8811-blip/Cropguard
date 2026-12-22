@@ -61,8 +61,8 @@ def verify_with_gemini_vision(raw_pil, crop_name, allowed_classes, tier1_class, 
 
         allowed_list = list(dict.fromkeys(allowed_classes))
         prompt = (
-            f"You are an expert agricultural plant pathologist. Inspect this {crop_name} plant/leaf image carefully. "
-            f"Our Tier-1 ResNet50 + foliar model predicted '{tier1_class}' ({tier1_conf:.1f}%). "
+            f"You are an expert agricultural plant pathologist. Inspect this {crop_name} plant/leaf/sheath image carefully. "
+            f"Look closely at the exact lesion shape, color, location (leaf blade vs. leaf sheath/stem), and pattern. "
             f"Choose the single most accurate diagnosis strictly from this exact list: {json.dumps(allowed_list)}. "
             f"Respond ONLY with JSON: {{\"predicted_class\": \"<exact string from list>\", \"confidence\": <number 78..97>}}."
         )
