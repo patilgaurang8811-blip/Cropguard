@@ -3800,11 +3800,14 @@ def diagnose_indian_crop(raw_pil, crop_name, soil_type=None, soil_moisture=None,
         hgreen = f["healthy_green_ratio"]
         rug = f["rugosity"]
         mildew = f["white_mildew_ratio"]
+        _ok_arr = np.array(raw_pil.convert("RGB").resize((224, 224), Image.BILINEAR), dtype=np.float32)
+        _okr, _okg, _okb = _ok_arr[:, :, 0], _ok_arr[:, :, 1], _ok_arr[:, :, 2]
+        _ok_lime_y = float(np.mean((_okr > 135.0) & (_okg > 140.0) & (_okb < 145.0) & (_okr > _okb + 35.0) & (_okg > _okb + 40.0) & (_okr >= _okg * 0.80)))
 
-        # 1. Yellow Vein Mosaic Virus: bright yellow vein-clearing / chlorotic mosaic
-        if chlor >= 0.055 or (chlor >= 0.035 and hgreen < 0.65):
+        # 1. Yellow Vein Mosaic Virus: bright yellow or lime-yellow vein-clearing / chlorotic mosaic
+        if chlor >= 0.035 or _ok_lime_y >= 0.08:
             pred_class = "Okra___Yellow_vein_mosaic_virus"
-            conf = min(97.5, max(86.0, 84.0 + chlor * 120.0))
+            conf = min(97.5, max(88.0, 86.0 + max(chlor, _ok_lime_y * 0.4) * 100.0))
             alts = [
                 {"disease": "Enation leaf curl", "confidence": round((100.0 - conf) * 0.65, 1)},
                 {"disease": "healthy", "confidence": round((100.0 - conf) * 0.35, 1)},
