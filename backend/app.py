@@ -2603,6 +2603,16 @@ def validate_plant_image(raw_pil):
     )
     foliage_pct = float(np.sum(green_core | olive_chlorotic)) / total_px * 100.0
 
+    # Chlorotic / straw-yellow wilted foliage (e.g. Fusarium wilt, severe yellowing)
+    wilted_yellow = (
+        (~(green_core | olive_chlorotic))
+        & (r > 105.0) & (g > 90.0) & (b < 115.0)
+        & (r > b + 28.0) & (g > b + 20.0) & (g >= r * 0.78)
+        & (brightness > 65.0) & (brightness < 230.0)
+    )
+    wilted_yellow_pct = float(np.sum(wilted_yellow)) / total_px * 100.0
+    botanical_pct = foliage_pct + wilted_yellow_pct
+
     # Human skin-tone / portrait detection
     max_c = np.maximum(np.maximum(r, g), b)
     min_c = np.minimum(np.minimum(r, g), b)
@@ -2616,6 +2626,7 @@ def validate_plant_image(raw_pil):
 
     metrics = {
         "foliage_pct": round(foliage_pct, 2),
+        "wilted_yellow_pct": round(wilted_yellow_pct, 2),
         "skin_pct": round(skin_pct, 2),
     }
     msg = (
@@ -2623,9 +2634,9 @@ def validate_plant_image(raw_pil):
         "Please upload a clear photo of a plant leaf or affected crop."
     )
 
-    if skin_pct > 25.0 and foliage_pct < 8.0:
+    if skin_pct > 25.0 and botanical_pct < 12.0:
         return False, metrics, msg
-    if foliage_pct < 3.0:
+    if botanical_pct < 3.0:
         return False, metrics, msg
 
     # ML Plant-vs-Non-Plant Gate (catches creatures & greenery-background non-plants)
@@ -2636,7 +2647,10 @@ def validate_plant_image(raw_pil):
         metrics["plant_gate_prob"] = round(plant_prob, 4)
         gate_thresh = (
             0.25
-            if (foliage_pct >= 50.0 and (skin_pct < 20.0 or foliage_pct >= skin_pct * 1.8))
+            if (
+                (foliage_pct >= 50.0 and (skin_pct < 20.0 or foliage_pct >= skin_pct * 1.8))
+                or (foliage_pct >= 12.0 and botanical_pct >= 35.0 and botanical_pct >= skin_pct * 1.3)
+            )
             else PLANT_GATE_THRESHOLD
         )
         if plant_prob < gate_thresh:
